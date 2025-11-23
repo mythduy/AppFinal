@@ -70,6 +70,9 @@ dependencies {
     implementation("com.github.bumptech.glide:glide:4.16.0")
     annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
     
+    // PhotoView for image zoom
+    implementation("com.github.chrisbanes:PhotoView:2.3.0")
+    
     // Activity Result APIs
     implementation("androidx.activity:activity:1.8.0")
     implementation("androidx.fragment:fragment:1.6.2")

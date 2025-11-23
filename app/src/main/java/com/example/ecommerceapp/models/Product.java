@@ -1,5 +1,8 @@
 package com.example.ecommerceapp.models;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class Product {
     private int id;
     private String name;
@@ -15,6 +18,9 @@ public class Product {
     private boolean isNew;
     private boolean isHot;
     private boolean isFeatured;
+    
+    // Multiple images support
+    private List<ProductImage> images;
 
     public Product() {
         this.rating = 4.5;
@@ -62,8 +68,36 @@ public class Product {
     public int getStock() { return stock; }
     public void setStock(int stock) { this.stock = stock; }
 
-    public String getImageUrl() { return imageUrl; }
+    public String getImageUrl() { 
+        // Backward compatibility: return primary image or first image from list
+        if (images != null && !images.isEmpty()) {
+            for (ProductImage img : images) {
+                if (img.isPrimary()) {
+                    return img.getImageUrl();
+                }
+            }
+            return images.get(0).getImageUrl();
+        }
+        return imageUrl; 
+    }
+    
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    
+    // Images list methods
+    public List<ProductImage> getImages() { 
+        return images != null ? images : new ArrayList<>(); 
+    }
+    
+    public void setImages(List<ProductImage> images) { 
+        this.images = images; 
+    }
+    
+    public void addImage(ProductImage image) {
+        if (this.images == null) {
+            this.images = new ArrayList<>();
+        }
+        this.images.add(image);
+    }
 
     public double getRating() { return rating; }
     public void setRating(double rating) { this.rating = Math.max(0, Math.min(5, rating)); }

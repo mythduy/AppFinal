@@ -169,22 +169,41 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
                 tvBadge.setVisibility(View.GONE);
             }
 
-            // Load product image - support both file path and asset URL
-            if (product.getImageUrl() != null && !product.getImageUrl().isEmpty()) {
-                // Check if it's a file path (not starting with file://)
-                java.io.File imageFile = new java.io.File(product.getImageUrl());
-                if (imageFile.exists() && !product.getImageUrl().startsWith("file://")) {
-                    // Load from internal storage
-                    Glide.with(context)
-                        .load(imageFile)
-                        .placeholder(R.drawable.ic_product_placeholder)
-                        .error(R.drawable.ic_product_placeholder)
-                        .centerCrop()
-                        .into(ivProduct);
+            // Load product image - support multiple images, file path and asset URL
+            String imageUrl = product.getImageUrl();
+            if (imageUrl != null && !imageUrl.isEmpty()) {
+                // Build full path if it's a relative path (not starting with / or file:// or http)
+                if (!imageUrl.startsWith("/") && !imageUrl.startsWith("file://") && !imageUrl.startsWith("http")) {
+                    // It's a relative path like "product_1_img_0.jpg" - build full path
+                    java.io.File imageFile = new java.io.File(context.getFilesDir() + "/products/" + imageUrl);
+                    if (imageFile.exists()) {
+                        Glide.with(context)
+                            .load(imageFile)
+                            .placeholder(R.drawable.ic_product_placeholder)
+                            .error(R.drawable.ic_product_placeholder)
+                            .centerCrop()
+                            .into(ivProduct);
+                    } else {
+                        // Fallback to placeholder if file doesn't exist
+                        ivProduct.setImageResource(R.drawable.ic_product_placeholder);
+                    }
+                } else if (imageUrl.startsWith("/")) {
+                    // It's an absolute path
+                    java.io.File imageFile = new java.io.File(imageUrl);
+                    if (imageFile.exists()) {
+                        Glide.with(context)
+                            .load(imageFile)
+                            .placeholder(R.drawable.ic_product_placeholder)
+                            .error(R.drawable.ic_product_placeholder)
+                            .centerCrop()
+                            .into(ivProduct);
+                    } else {
+                        ivProduct.setImageResource(R.drawable.ic_product_placeholder);
+                    }
                 } else {
-                    // Load as URL (supports file:///android_asset/ and http/https URLs)
+                    // It's a URL (file:///android_asset/ or http/https)
                     Glide.with(context)
-                        .load(product.getImageUrl())
+                        .load(imageUrl)
                         .placeholder(R.drawable.ic_product_placeholder)
                         .error(R.drawable.ic_product_placeholder)
                         .diskCacheStrategy(DiskCacheStrategy.ALL)

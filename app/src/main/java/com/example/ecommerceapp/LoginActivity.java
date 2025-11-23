@@ -107,6 +107,7 @@ public class LoginActivity extends AppCompatActivity {
             SharedPreferences.Editor editor = prefs.edit();
             editor.putInt("user_id", user.getId());
             editor.putString("username", user.getUsername());
+            editor.putString("user_role", user.getRole());
             editor.putBoolean("remember_me", cbRememberMe.isChecked());
             editor.apply();
 
@@ -200,6 +201,7 @@ public class LoginActivity extends AppCompatActivity {
         SharedPreferences.Editor editor = prefs.edit();
         editor.putInt("user_id", user.getId());
         editor.putString("username", user.getUsername());
+        editor.putString("user_role", user.getRole());
         editor.putBoolean("remember_me", true);
         editor.apply();
 

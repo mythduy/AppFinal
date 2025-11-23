@@ -76,8 +76,24 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.Orde
             
             // Load product image using Glide
             String imageUrl = item.getImageUrl();
+            android.util.Log.d("OrderItemAdapter", "Product: " + item.getProductName() + ", ImageUrl: " + imageUrl);
+            
             if (imageUrl != null && !imageUrl.isEmpty()) {
-                File imageFile = new File(context.getFilesDir(), imageUrl);
+                // Check if it's a full path or relative path
+                File imageFile;
+                if (imageUrl.startsWith("/")) {
+                    // Absolute path
+                    imageFile = new File(imageUrl);
+                } else if (imageUrl.startsWith("products/")) {
+                    // Relative path from internal storage
+                    imageFile = new File(context.getFilesDir(), imageUrl);
+                } else {
+                    // Legacy format - try both
+                    imageFile = new File(context.getFilesDir(), imageUrl);
+                }
+                
+                android.util.Log.d("OrderItemAdapter", "Image file path: " + imageFile.getAbsolutePath() + ", exists: " + imageFile.exists());
+                
                 if (imageFile.exists()) {
                     Glide.with(context)
                         .load(imageFile)
@@ -87,9 +103,11 @@ public class OrderItemAdapter extends RecyclerView.Adapter<OrderItemAdapter.Orde
                         .centerCrop()
                         .into(ivProduct);
                 } else {
+                    android.util.Log.w("OrderItemAdapter", "Image file not found: " + imageFile.getAbsolutePath());
                     ivProduct.setImageResource(R.drawable.ic_product_placeholder);
                 }
             } else {
+                android.util.Log.w("OrderItemAdapter", "No image URL for product: " + item.getProductName());
                 ivProduct.setImageResource(R.drawable.ic_product_placeholder);
             }
         }

@@ -9,6 +9,11 @@ public class Review {
     private float rating;
     private String comment;
     private String reviewDate;
+    private String sellerReply;
+    private String replyDate;
+    private int helpfulCount;
+    private int unhelpfulCount;
+    private boolean isVerifiedPurchase;
 
     public Review() {}
 
@@ -22,6 +27,8 @@ public class Review {
         this.rating = rating;
         this.comment = comment;
         this.reviewDate = reviewDate;
+        this.helpfulCount = 0;
+        this.isVerifiedPurchase = false;
     }
 
     // Getters and Setters
@@ -48,6 +55,25 @@ public class Review {
 
     public String getReviewDate() { return reviewDate; }
     public void setReviewDate(String reviewDate) { this.reviewDate = reviewDate; }
+
+    public String getSellerReply() { return sellerReply; }
+    public void setSellerReply(String sellerReply) { this.sellerReply = sellerReply; }
+
+    public String getReplyDate() { return replyDate; }
+    public void setReplyDate(String replyDate) { this.replyDate = replyDate; }
+
+    public int getHelpfulCount() { return helpfulCount; }
+    public void setHelpfulCount(int helpfulCount) { this.helpfulCount = helpfulCount; }
+
+    public int getUnhelpfulCount() { return unhelpfulCount; }
+    public void setUnhelpfulCount(int unhelpfulCount) { this.unhelpfulCount = unhelpfulCount; }
+
+    public boolean isVerifiedPurchase() { return isVerifiedPurchase; }
+    public void setVerifiedPurchase(boolean verifiedPurchase) { isVerifiedPurchase = verifiedPurchase; }
+
+    public boolean hasSellerReply() {
+        return sellerReply != null && !sellerReply.trim().isEmpty();
+    }
 
     // Helper method to get rating stars as string
     public String getRatingStars() {
@@ -78,5 +104,17 @@ public class Review {
             return reviewDate.split(" ")[0];
         }
         return reviewDate;
+    }
+    
+    // Get formatted reply date
+    public String getFormattedReplyDate() {
+        if (replyDate == null || replyDate.isEmpty()) {
+            return "";
+        }
+        // Format: dd/MM/yyyy HH:mm -> dd/MM/yyyy
+        if (replyDate.contains(" ")) {
+            return replyDate.split(" ")[0];
+        }
+        return replyDate;
     }
 }

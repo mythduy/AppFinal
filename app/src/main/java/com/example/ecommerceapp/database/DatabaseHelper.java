@@ -16,16 +16,18 @@ import java.util.Locale;
 
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "ecommerce.db";
-    private static final int DATABASE_VERSION = 9; // Updated for user profile fields
+    private static final int DATABASE_VERSION = 11; // Updated for product_images table
 
     // Tables
     private static final String TABLE_USERS = "users";
     private static final String TABLE_PRODUCTS = "products";
+    private static final String TABLE_PRODUCT_IMAGES = "product_images";
     private static final String TABLE_CART = "cart";
     private static final String TABLE_ORDERS = "orders";
     private static final String TABLE_ORDER_ITEMS = "order_items";
     private static final String TABLE_WISHLIST = "wishlist";
     private static final String TABLE_REVIEWS = "reviews";
+    private static final String TABLE_REVIEW_REACTIONS = "review_reactions";
     private static final String TABLE_SHIPPING_ADDRESSES = "shipping_addresses";
     
     private Context context;
@@ -72,6 +74,17 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "is_hot INTEGER DEFAULT 0, " +
                 "is_featured INTEGER DEFAULT 0)";
         db.execSQL(createProductsTable);
+
+        // Create Product Images table
+        String createProductImagesTable = "CREATE TABLE " + TABLE_PRODUCT_IMAGES + " (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "product_id INTEGER NOT NULL, " +
+                "image_url TEXT NOT NULL, " +
+                "display_order INTEGER DEFAULT 0, " +
+                "is_primary INTEGER DEFAULT 0, " +
+                "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+                "FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE)";
+        db.execSQL(createProductImagesTable);
 
         // Create Cart table
         String createCartTable = "CREATE TABLE " + TABLE_CART + " (" +
@@ -133,9 +146,24 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 "rating REAL, " +
                 "comment TEXT, " +
                 "review_date TEXT, " +
+                "seller_reply TEXT, " +
+                "reply_date TEXT, " +
+                "helpful_count INTEGER DEFAULT 0, " +
                 "FOREIGN KEY(product_id) REFERENCES products(id), " +
                 "FOREIGN KEY(user_id) REFERENCES users(id))";
         db.execSQL(createReviewsTable);
+
+        // Create Review Reactions table
+        String createReviewReactionsTable = "CREATE TABLE " + TABLE_REVIEW_REACTIONS + " (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "review_id INTEGER, " +
+                "user_id INTEGER, " +
+                "is_helpful INTEGER, " +
+                "reaction_date TEXT, " +
+                "UNIQUE(review_id, user_id), " +
+                "FOREIGN KEY(review_id) REFERENCES reviews(id), " +
+                "FOREIGN KEY(user_id) REFERENCES users(id))";
+        db.execSQL(createReviewReactionsTable);
 
         // Create Shipping Addresses table
         String createShippingAddressesTable = "CREATE TABLE " + TABLE_SHIPPING_ADDRESSES + " (" +
@@ -160,6 +188,47 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 11) {
+            // Create product_images table
+            String createProductImagesTable = "CREATE TABLE IF NOT EXISTS " + TABLE_PRODUCT_IMAGES + " (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "product_id INTEGER NOT NULL, " +
+                    "image_url TEXT NOT NULL, " +
+                    "display_order INTEGER DEFAULT 0, " +
+                    "is_primary INTEGER DEFAULT 0, " +
+                    "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+                    "FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE)";
+            db.execSQL(createProductImagesTable);
+            
+            // Migrate existing product images to new table
+            migrateExistingProductImages(db);
+        }
+        
+        if (oldVersion < 10) {
+            // Add new columns to reviews table for seller reply and reactions
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_REVIEWS + " ADD COLUMN seller_reply TEXT");
+            } catch (Exception ignored) {}
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_REVIEWS + " ADD COLUMN reply_date TEXT");
+            } catch (Exception ignored) {}
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_REVIEWS + " ADD COLUMN helpful_count INTEGER DEFAULT 0");
+            } catch (Exception ignored) {}
+            
+            // Create review_reactions table
+            String createReviewReactionsTable = "CREATE TABLE IF NOT EXISTS " + TABLE_REVIEW_REACTIONS + " (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "review_id INTEGER, " +
+                    "user_id INTEGER, " +
+                    "is_helpful INTEGER, " +
+                    "reaction_date TEXT, " +
+                    "UNIQUE(review_id, user_id), " +
+                    "FOREIGN KEY(review_id) REFERENCES reviews(id), " +
+                    "FOREIGN KEY(user_id) REFERENCES users(id))";
+            db.execSQL(createReviewReactionsTable);
+        }
+        
         if (oldVersion < 9) {
             // Add new columns to users table for profile fields
             db.execSQL("ALTER TABLE " + TABLE_USERS + " ADD COLUMN bio TEXT");
@@ -399,7 +468,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         if (cursor != null && cursor.moveToFirst()) {
             do {
                 Product product = new Product();
-                product.setId(cursor.getInt(cursor.getColumnIndexOrThrow("id")));
+                int productId = cursor.getInt(cursor.getColumnIndexOrThrow("id"));
+                product.setId(productId);
                 product.setName(cursor.getString(cursor.getColumnIndexOrThrow("name")));
                 product.setDescription(cursor.getString(cursor.getColumnIndexOrThrow("description")));
                 product.setPrice(cursor.getDouble(cursor.getColumnIndexOrThrow("price")));
@@ -413,6 +483,13 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 product.setNew(cursor.getInt(cursor.getColumnIndexOrThrow("is_new")) == 1);
                 product.setHot(cursor.getInt(cursor.getColumnIndexOrThrow("is_hot")) == 1);
                 product.setFeatured(cursor.getInt(cursor.getColumnIndexOrThrow("is_featured")) == 1);
+                
+                // Load multiple images for this product
+                List<ProductImage> images = getProductImages(productId);
+                if (images != null && !images.isEmpty()) {
+                    product.setImages(images);
+                }
+                
                 products.add(product);
             } while (cursor.moveToNext());
         }
@@ -436,7 +513,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 new String[]{String.valueOf(productId)}, null, null, null);
 
         List<Product> products = extractProductsFromCursor(cursor);
-        return products.isEmpty() ? null : products.get(0);
+        
+        if (!products.isEmpty()) {
+            Product product = products.get(0);
+            // Load product images
+            product.setImages(getProductImages(productId));
+            return product;
+        }
+        
+        return null;
     }
 
     public List<Product> searchProducts(String query) {
@@ -505,7 +590,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase db = this.getReadableDatabase();
 
         String query = "SELECT c.id, c.user_id, c.product_id, c.quantity, " +
-                "p.name, p.price, p.image_url, p.discount " +
+                "p.name, p.price, p.discount " +
                 "FROM " + TABLE_CART + " c " +
                 "INNER JOIN " + TABLE_PRODUCTS + " p ON c.product_id = p.id " +
                 "WHERE c.user_id = ?";
@@ -517,17 +602,30 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 CartItem item = new CartItem();
                 item.setId(cursor.getInt(0));
                 item.setUserId(cursor.getInt(1));
-                item.setProductId(cursor.getInt(2));
+                int productId = cursor.getInt(2);
+                item.setProductId(productId);
                 item.setQuantity(cursor.getInt(3));
                 item.setProductName(cursor.getString(4));
                 
                 // Calculate final price with discount
                 double price = cursor.getDouble(5);
-                double discount = cursor.getDouble(7);
+                double discount = cursor.getDouble(6);
                 double finalPrice = price * (1 - discount / 100);
                 item.setProductPrice(finalPrice);
                 
-                item.setImageUrl(cursor.getString(6));
+                // Get first image from product_images table
+                String imageUrl = null;
+                Cursor imgCursor = db.rawQuery(
+                    "SELECT image_url FROM " + TABLE_PRODUCT_IMAGES + 
+                    " WHERE product_id = ? ORDER BY is_primary DESC, display_order ASC LIMIT 1",
+                    new String[]{String.valueOf(productId)}
+                );
+                if (imgCursor.moveToFirst()) {
+                    imageUrl = imgCursor.getString(0);
+                }
+                imgCursor.close();
+                
+                item.setImageUrl(imageUrl);
                 cartItems.add(item);
             } while (cursor.moveToNext());
         }
@@ -559,7 +657,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase db = this.getReadableDatabase();
         
         String query = "SELECT c.id, c.user_id, c.product_id, c.quantity, " +
-                "p.name, p.price, p.image_url, p.discount " +
+                "p.name, p.price, p.discount " +
                 "FROM " + TABLE_CART + " c " +
                 "INNER JOIN " + TABLE_PRODUCTS + " p ON c.product_id = p.id " +
                 "WHERE c.id = ?";
@@ -571,17 +669,29 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             item = new CartItem();
             item.setId(cursor.getInt(0));
             item.setUserId(cursor.getInt(1));
-            item.setProductId(cursor.getInt(2));
+            int productId = cursor.getInt(2);
+            item.setProductId(productId);
             item.setQuantity(cursor.getInt(3));
             item.setProductName(cursor.getString(4));
             
             // Calculate final price with discount
             double price = cursor.getDouble(5);
-            double discount = cursor.getDouble(7);
+            double discount = cursor.getDouble(6);
             double finalPrice = price * (1 - discount / 100);
             item.setProductPrice(finalPrice);
             
-            item.setImageUrl(cursor.getString(6));
+            // Get first image from product_images table
+            String imageUrl = null;
+            Cursor imgCursor = db.rawQuery(
+                "SELECT image_url FROM " + TABLE_PRODUCT_IMAGES + 
+                " WHERE product_id = ? ORDER BY is_primary DESC, display_order ASC LIMIT 1",
+                new String[]{String.valueOf(productId)}
+            );
+            if (imgCursor.moveToFirst()) {
+                imageUrl = imgCursor.getString(0);
+            }
+            imgCursor.close();
+            item.setImageUrl(imageUrl);
         }
         cursor.close();
         return item;
@@ -818,7 +928,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         SQLiteDatabase db = this.getReadableDatabase();
         
         String query = "SELECT oi.id, oi.order_id, oi.product_id, oi.quantity, oi.price, " +
-                       "p.name, p.image_url FROM " + TABLE_ORDER_ITEMS + " oi " +
+                       "p.name FROM " + TABLE_ORDER_ITEMS + " oi " +
                        "INNER JOIN " + TABLE_PRODUCTS + " p ON oi.product_id = p.id " +
                        "WHERE oi.order_id = ?";
         
@@ -829,11 +939,25 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 com.example.ecommerceapp.models.OrderItem item = new com.example.ecommerceapp.models.OrderItem();
                 item.setId(cursor.getInt(cursor.getColumnIndexOrThrow("id")));
                 item.setOrderId(cursor.getInt(cursor.getColumnIndexOrThrow("order_id")));
-                item.setProductId(cursor.getInt(cursor.getColumnIndexOrThrow("product_id")));
+                int productId = cursor.getInt(cursor.getColumnIndexOrThrow("product_id"));
+                item.setProductId(productId);
                 item.setProductName(cursor.getString(cursor.getColumnIndexOrThrow("name")));
                 item.setQuantity(cursor.getInt(cursor.getColumnIndexOrThrow("quantity")));
                 item.setPrice(cursor.getDouble(cursor.getColumnIndexOrThrow("price")));
-                item.setImageUrl(cursor.getString(cursor.getColumnIndexOrThrow("image_url")));
+                
+                // Get first image from product_images table
+                String imageUrl = null;
+                Cursor imgCursor = db.rawQuery(
+                    "SELECT image_url FROM " + TABLE_PRODUCT_IMAGES + 
+                    " WHERE product_id = ? ORDER BY is_primary DESC, display_order ASC LIMIT 1",
+                    new String[]{String.valueOf(productId)}
+                );
+                if (imgCursor.moveToFirst()) {
+                    imageUrl = imgCursor.getString(0);
+                }
+                imgCursor.close();
+                
+                item.setImageUrl(imageUrl);
                 orderItems.add(item);
             } while (cursor.moveToNext());
         }
@@ -1390,6 +1514,26 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                 review.setReviewDate(cursor.getString(cursor.getColumnIndexOrThrow("review_date")));
                 review.setUserName(cursor.getString(cursor.getColumnIndexOrThrow("full_name")));
                 
+                // Get seller reply if exists
+                int replyIndex = cursor.getColumnIndex("seller_reply");
+                if (replyIndex >= 0 && !cursor.isNull(replyIndex)) {
+                    review.setSellerReply(cursor.getString(replyIndex));
+                }
+                
+                int replyDateIndex = cursor.getColumnIndex("reply_date");
+                if (replyDateIndex >= 0 && !cursor.isNull(replyDateIndex)) {
+                    review.setReplyDate(cursor.getString(replyDateIndex));
+                }
+                
+                // Get helpful count
+                int helpfulIndex = cursor.getColumnIndex("helpful_count");
+                if (helpfulIndex >= 0) {
+                    review.setHelpfulCount(cursor.getInt(helpfulIndex));
+                }
+                
+                // Check if verified purchase
+                review.setVerifiedPurchase(hasUserPurchasedProduct(review.getUserId(), productId));
+                
                 // Get avatar with proper null handling
                 int avatarIndex = cursor.getColumnIndex("avatar_url");
                 if (avatarIndex >= 0) {
@@ -1669,6 +1813,384 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             return rows > 0;
         } finally {
             db.endTransaction();
+        }
+    }
+    
+    // ==================== Review Reply & Reaction Methods ====================
+    
+    /**
+     * Add or update seller reply to a review
+     */
+    public boolean addSellerReply(int reviewId, String reply) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put("seller_reply", reply);
+        values.put("reply_date", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date()));
+        
+        int rows = db.update(TABLE_REVIEWS, values, "id=?", new String[]{String.valueOf(reviewId)});
+        return rows > 0;
+    }
+    
+    /**
+     * Toggle helpful/unhelpful reaction for a review
+     * Returns true if reaction was added/updated, false if removed
+     */
+    public boolean toggleReviewReaction(int reviewId, int userId, boolean isHelpful) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        
+        // Check if user already reacted
+        Cursor cursor = db.query(TABLE_REVIEW_REACTIONS, 
+            new String[]{"is_helpful"}, 
+            "review_id=? AND user_id=?", 
+            new String[]{String.valueOf(reviewId), String.valueOf(userId)}, 
+            null, null, null);
+        
+        boolean hasReaction = cursor.moveToFirst();
+        boolean currentReaction = hasReaction && cursor.getInt(0) == 1;
+        cursor.close();
+        
+        if (hasReaction) {
+            if (currentReaction == isHelpful) {
+                // Same reaction - remove it
+                db.delete(TABLE_REVIEW_REACTIONS, 
+                    "review_id=? AND user_id=?", 
+                    new String[]{String.valueOf(reviewId), String.valueOf(userId)});
+                updateReviewHelpfulCount(reviewId);
+                return false;
+            } else {
+                // Different reaction - update it
+                ContentValues values = new ContentValues();
+                values.put("is_helpful", isHelpful ? 1 : 0);
+                values.put("reaction_date", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date()));
+                db.update(TABLE_REVIEW_REACTIONS, values, 
+                    "review_id=? AND user_id=?", 
+                    new String[]{String.valueOf(reviewId), String.valueOf(userId)});
+                updateReviewHelpfulCount(reviewId);
+                return true;
+            }
+        } else {
+            // New reaction - add it
+            ContentValues values = new ContentValues();
+            values.put("review_id", reviewId);
+            values.put("user_id", userId);
+            values.put("is_helpful", isHelpful ? 1 : 0);
+            values.put("reaction_date", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date()));
+            long result = db.insert(TABLE_REVIEW_REACTIONS, null, values);
+            updateReviewHelpfulCount(reviewId);
+            return result != -1;
+        }
+    }
+    
+    /**
+     * Get user's reaction for a specific review
+     * Returns: 1 for helpful, -1 for unhelpful, 0 for no reaction
+     */
+    public int getUserReactionForReview(int reviewId, int userId) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        Cursor cursor = db.query(TABLE_REVIEW_REACTIONS, 
+            new String[]{"is_helpful"}, 
+            "review_id=? AND user_id=?", 
+            new String[]{String.valueOf(reviewId), String.valueOf(userId)}, 
+            null, null, null);
+        
+        int reaction = 0;
+        if (cursor.moveToFirst()) {
+            reaction = cursor.getInt(0) == 1 ? 1 : -1;
+        }
+        cursor.close();
+        return reaction;
+    }
+    
+    /**
+     * Update the helpful count for a review based on reactions
+     */
+    private void updateReviewHelpfulCount(int reviewId) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        
+        // Count helpful reactions
+        Cursor cursor = db.rawQuery(
+            "SELECT COUNT(*) FROM " + TABLE_REVIEW_REACTIONS + 
+            " WHERE review_id=? AND is_helpful=1", 
+            new String[]{String.valueOf(reviewId)});
+        
+        int helpfulCount = 0;
+        if (cursor.moveToFirst()) {
+            helpfulCount = cursor.getInt(0);
+        }
+        cursor.close();
+        
+        // Update review
+        ContentValues values = new ContentValues();
+        values.put("helpful_count", helpfulCount);
+        db.update(TABLE_REVIEWS, values, "id=?", new String[]{String.valueOf(reviewId)});
+    }
+    
+    /**
+     * Get a single review by ID with updated helpful count
+     */
+    public Review getReviewById(int reviewId) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        Review review = null;
+        
+        Cursor cursor = db.rawQuery(
+            "SELECT r.*, u.full_name, COALESCE(u.avatar_url, '') as user_avatar " +
+            "FROM " + TABLE_REVIEWS + " r " +
+            "LEFT JOIN " + TABLE_USERS + " u ON r.user_id = u.id " +
+            "WHERE r.id=?",
+            new String[]{String.valueOf(reviewId)});
+        
+        if (cursor.moveToFirst()) {
+            review = new Review();
+            review.setId(cursor.getInt(cursor.getColumnIndexOrThrow("id")));
+            review.setProductId(cursor.getInt(cursor.getColumnIndexOrThrow("product_id")));
+            review.setUserId(cursor.getInt(cursor.getColumnIndexOrThrow("user_id")));
+            review.setRating(cursor.getFloat(cursor.getColumnIndexOrThrow("rating")));
+            review.setComment(cursor.getString(cursor.getColumnIndexOrThrow("comment")));
+            review.setReviewDate(cursor.getString(cursor.getColumnIndexOrThrow("review_date")));
+            review.setUserName(cursor.getString(cursor.getColumnIndexOrThrow("full_name")));
+            
+            int replyIndex = cursor.getColumnIndex("seller_reply");
+            if (replyIndex >= 0 && !cursor.isNull(replyIndex)) {
+                review.setSellerReply(cursor.getString(replyIndex));
+            }
+            
+            int replyDateIndex = cursor.getColumnIndex("reply_date");
+            if (replyDateIndex >= 0 && !cursor.isNull(replyDateIndex)) {
+                review.setReplyDate(cursor.getString(replyDateIndex));
+            }
+            
+            int helpfulIndex = cursor.getColumnIndex("helpful_count");
+            if (helpfulIndex >= 0) {
+                review.setHelpfulCount(cursor.getInt(helpfulIndex));
+            }
+            
+            // Get unhelpful count
+            Cursor unhelpfulCursor = db.rawQuery(
+                "SELECT COUNT(*) FROM " + TABLE_REVIEW_REACTIONS + 
+                " WHERE review_id=? AND is_helpful=0", 
+                new String[]{String.valueOf(reviewId)});
+            if (unhelpfulCursor.moveToFirst()) {
+                review.setUnhelpfulCount(unhelpfulCursor.getInt(0));
+            }
+            unhelpfulCursor.close();
+            
+            review.setVerifiedPurchase(hasUserPurchasedProduct(review.getUserId(), review.getProductId()));
+            
+            int avatarIndex = cursor.getColumnIndex("user_avatar");
+            if (avatarIndex >= 0 && !cursor.isNull(avatarIndex)) {
+                review.setUserAvatar(cursor.getString(avatarIndex));
+            }
+        }
+        cursor.close();
+        
+        return review;
+    }
+    
+    // ==================== PRODUCT IMAGES METHODS ====================
+    
+    /**
+     * Migrate existing product images from products table to product_images table
+     */
+    private void migrateExistingProductImages(SQLiteDatabase db) {
+        Cursor cursor = db.rawQuery("SELECT id, image_url FROM " + TABLE_PRODUCTS + " WHERE image_url IS NOT NULL AND image_url != ''", null);
+        
+        while (cursor.moveToNext()) {
+            int productId = cursor.getInt(0);
+            String imageUrl = cursor.getString(1);
+            
+            ContentValues values = new ContentValues();
+            values.put("product_id", productId);
+            values.put("image_url", imageUrl);
+            values.put("display_order", 0);
+            values.put("is_primary", 1);
+            
+            db.insert(TABLE_PRODUCT_IMAGES, null, values);
+        }
+        cursor.close();
+        
+        LogUtil.d("DatabaseHelper", "Migrated existing product images to new table");
+    }
+    
+    /**
+     * Insert a new product image
+     */
+    public long insertProductImage(int productId, String imageUrl, int displayOrder, boolean isPrimary) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        
+        // If this is set as primary, unset all other primary images for this product
+        if (isPrimary) {
+            ContentValues unsetPrimary = new ContentValues();
+            unsetPrimary.put("is_primary", 0);
+            db.update(TABLE_PRODUCT_IMAGES, unsetPrimary, "product_id=?", new String[]{String.valueOf(productId)});
+        }
+        
+        ContentValues values = new ContentValues();
+        values.put("product_id", productId);
+        values.put("image_url", imageUrl);
+        values.put("display_order", displayOrder);
+        values.put("is_primary", isPrimary ? 1 : 0);
+        
+        return db.insert(TABLE_PRODUCT_IMAGES, null, values);
+    }
+    
+    /**
+     * Get all images for a product, ordered by display_order
+     */
+    public List<ProductImage> getProductImages(int productId) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        List<ProductImage> images = new ArrayList<>();
+        
+        Cursor cursor = db.rawQuery(
+            "SELECT * FROM " + TABLE_PRODUCT_IMAGES + 
+            " WHERE product_id=? ORDER BY is_primary DESC, display_order ASC, id ASC",
+            new String[]{String.valueOf(productId)});
+        
+        while (cursor.moveToNext()) {
+            ProductImage image = new ProductImage();
+            image.setId(cursor.getInt(cursor.getColumnIndexOrThrow("id")));
+            image.setProductId(cursor.getInt(cursor.getColumnIndexOrThrow("product_id")));
+            image.setImageUrl(cursor.getString(cursor.getColumnIndexOrThrow("image_url")));
+            image.setDisplayOrder(cursor.getInt(cursor.getColumnIndexOrThrow("display_order")));
+            image.setPrimary(cursor.getInt(cursor.getColumnIndexOrThrow("is_primary")) == 1);
+            
+            int createdAtIndex = cursor.getColumnIndex("created_at");
+            if (createdAtIndex >= 0 && !cursor.isNull(createdAtIndex)) {
+                image.setCreatedAt(cursor.getString(createdAtIndex));
+            }
+            
+            images.add(image);
+        }
+        cursor.close();
+        
+        return images;
+    }
+    
+    /**
+     * Update image display order
+     */
+    public boolean updateImageOrder(int imageId, int newDisplayOrder) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put("display_order", newDisplayOrder);
+        
+        int rows = db.update(TABLE_PRODUCT_IMAGES, values, "id=?", new String[]{String.valueOf(imageId)});
+        return rows > 0;
+    }
+    
+    /**
+     * Set an image as primary
+     */
+    public boolean setAsPrimaryImage(int imageId) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        
+        // Get product_id for this image
+        Cursor cursor = db.rawQuery("SELECT product_id FROM " + TABLE_PRODUCT_IMAGES + " WHERE id=?", 
+            new String[]{String.valueOf(imageId)});
+        
+        if (!cursor.moveToFirst()) {
+            cursor.close();
+            return false;
+        }
+        
+        int productId = cursor.getInt(0);
+        cursor.close();
+        
+        // Unset all primary images for this product
+        ContentValues unsetPrimary = new ContentValues();
+        unsetPrimary.put("is_primary", 0);
+        db.update(TABLE_PRODUCT_IMAGES, unsetPrimary, "product_id=?", new String[]{String.valueOf(productId)});
+        
+        // Set this image as primary
+        ContentValues setPrimary = new ContentValues();
+        setPrimary.put("is_primary", 1);
+        int rows = db.update(TABLE_PRODUCT_IMAGES, setPrimary, "id=?", new String[]{String.valueOf(imageId)});
+        
+        return rows > 0;
+    }
+    
+    /**
+     * Delete a product image
+     */
+    public boolean deleteProductImage(int imageId) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        
+        // Check if this is the last image for the product
+        Cursor cursor = db.rawQuery(
+            "SELECT product_id, COUNT(*) as img_count FROM " + TABLE_PRODUCT_IMAGES + 
+            " WHERE product_id = (SELECT product_id FROM " + TABLE_PRODUCT_IMAGES + " WHERE id=?) " +
+            "GROUP BY product_id", 
+            new String[]{String.valueOf(imageId)});
+        
+        if (cursor.moveToFirst()) {
+            int imgCount = cursor.getInt(cursor.getColumnIndexOrThrow("img_count"));
+            if (imgCount <= 1) {
+                cursor.close();
+                LogUtil.d("DatabaseHelper", "Cannot delete last image for product");
+                return false; // Don't delete the last image
+            }
+        }
+        cursor.close();
+        
+        // Check if this was primary image
+        cursor = db.rawQuery("SELECT product_id, is_primary FROM " + TABLE_PRODUCT_IMAGES + " WHERE id=?", 
+            new String[]{String.valueOf(imageId)});
+        
+        boolean wasPrimary = false;
+        int productId = -1;
+        if (cursor.moveToFirst()) {
+            productId = cursor.getInt(0);
+            wasPrimary = cursor.getInt(1) == 1;
+        }
+        cursor.close();
+        
+        // Delete the image
+        int rows = db.delete(TABLE_PRODUCT_IMAGES, "id=?", new String[]{String.valueOf(imageId)});
+        
+        // If it was primary, set first remaining image as primary
+        if (wasPrimary && rows > 0 && productId > 0) {
+            cursor = db.rawQuery(
+                "SELECT id FROM " + TABLE_PRODUCT_IMAGES + 
+                " WHERE product_id=? ORDER BY display_order ASC, id ASC LIMIT 1", 
+                new String[]{String.valueOf(productId)});
+            
+            if (cursor.moveToFirst()) {
+                int newPrimaryId = cursor.getInt(0);
+                ContentValues setPrimary = new ContentValues();
+                setPrimary.put("is_primary", 1);
+                db.update(TABLE_PRODUCT_IMAGES, setPrimary, "id=?", new String[]{String.valueOf(newPrimaryId)});
+            }
+            cursor.close();
+        }
+        
+        return rows > 0;
+    }
+    
+    /**
+     * Delete all images for a product
+     */
+    public void deleteAllProductImages(int productId) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        db.delete(TABLE_PRODUCT_IMAGES, "product_id=?", new String[]{String.valueOf(productId)});
+    }
+    
+    /**
+     * Update product images for a product (replace all)
+     */
+    public void updateProductImages(int productId, List<ProductImage> images) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        
+        // Delete existing images
+        db.delete(TABLE_PRODUCT_IMAGES, "product_id=?", new String[]{String.valueOf(productId)});
+        
+        // Insert new images
+        for (ProductImage image : images) {
+            ContentValues values = new ContentValues();
+            values.put("product_id", productId);
+            values.put("image_url", image.getImageUrl());
+            values.put("display_order", image.getDisplayOrder());
+            values.put("is_primary", image.isPrimary() ? 1 : 0);
+            
+            db.insert(TABLE_PRODUCT_IMAGES, null, values);
         }
     }
 }

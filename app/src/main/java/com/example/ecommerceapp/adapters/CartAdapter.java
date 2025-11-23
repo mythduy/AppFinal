@@ -88,19 +88,40 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
             tvTotal.setText(formatPrice(item.getTotalPrice()));
             cbSelect.setChecked(item.isSelected());
             
-            // Load product image
-            if (item.getImageUrl() != null && !item.getImageUrl().isEmpty()) {
-                java.io.File imageFile = new java.io.File(item.getImageUrl());
-                if (imageFile.exists() && !item.getImageUrl().startsWith("file://")) {
-                    com.bumptech.glide.Glide.with(context)
-                        .load(imageFile)
-                        .placeholder(R.drawable.ic_product_placeholder)
-                        .error(R.drawable.ic_product_placeholder)
-                        .centerCrop()
-                        .into(ivProduct);
+            // Load product image with proper path handling
+            String imageUrl = item.getImageUrl();
+            if (imageUrl != null && !imageUrl.isEmpty()) {
+                // Build full path if it's a relative path
+                if (!imageUrl.startsWith("/") && !imageUrl.startsWith("file://") && !imageUrl.startsWith("http")) {
+                    // Relative path - build full path
+                    java.io.File imageFile = new java.io.File(context.getFilesDir() + "/products/" + imageUrl);
+                    if (imageFile.exists()) {
+                        com.bumptech.glide.Glide.with(context)
+                            .load(imageFile)
+                            .placeholder(R.drawable.ic_product_placeholder)
+                            .error(R.drawable.ic_product_placeholder)
+                            .centerCrop()
+                            .into(ivProduct);
+                    } else {
+                        ivProduct.setImageResource(R.drawable.ic_product_placeholder);
+                    }
+                } else if (imageUrl.startsWith("/")) {
+                    // Absolute path
+                    java.io.File imageFile = new java.io.File(imageUrl);
+                    if (imageFile.exists()) {
+                        com.bumptech.glide.Glide.with(context)
+                            .load(imageFile)
+                            .placeholder(R.drawable.ic_product_placeholder)
+                            .error(R.drawable.ic_product_placeholder)
+                            .centerCrop()
+                            .into(ivProduct);
+                    } else {
+                        ivProduct.setImageResource(R.drawable.ic_product_placeholder);
+                    }
                 } else {
+                    // URL (file:///android_asset/ or http/https)
                     com.bumptech.glide.Glide.with(context)
-                        .load(item.getImageUrl())
+                        .load(imageUrl)
                         .placeholder(R.drawable.ic_product_placeholder)
                         .error(R.drawable.ic_product_placeholder)
                         .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)

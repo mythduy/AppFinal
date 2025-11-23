@@ -68,29 +68,44 @@ public class OrderDetailAdapter extends RecyclerView.Adapter<OrderDetailAdapter.
             tvPrice.setText(formatPrice(item.getPrice()));
             tvTotal.setText(formatPrice(item.getTotalPrice()));
             
-            // Load product image with Glide
+            // Load product image with proper path handling
             String imageUrl = item.getImageUrl();
             if (imageUrl != null && !imageUrl.isEmpty()) {
-                File imageFile = new File(imageUrl);
-                if (imageFile.exists()) {
-                    Glide.with(context)
-                        .load(imageFile)
-                        .placeholder(R.drawable.ic_product_placeholder)
-                        .error(R.drawable.ic_product_placeholder)
-                        .centerCrop()
-                        .into(ivProduct);
-                } else {
-                    // Try loading from assets
-                    try {
+                // Build full path if it's a relative path
+                if (!imageUrl.startsWith("/") && !imageUrl.startsWith("file://") && !imageUrl.startsWith("http")) {
+                    // Relative path like "product_1_img_0.jpg" - build full path
+                    File imageFile = new File(context.getFilesDir() + "/products/" + imageUrl);
+                    if (imageFile.exists()) {
                         Glide.with(context)
-                            .load("file:///android_asset/" + imageUrl)
+                            .load(imageFile)
                             .placeholder(R.drawable.ic_product_placeholder)
                             .error(R.drawable.ic_product_placeholder)
                             .centerCrop()
                             .into(ivProduct);
-                    } catch (Exception e) {
+                    } else {
                         ivProduct.setImageResource(R.drawable.ic_product_placeholder);
                     }
+                } else if (imageUrl.startsWith("/")) {
+                    // Absolute path
+                    File imageFile = new File(imageUrl);
+                    if (imageFile.exists()) {
+                        Glide.with(context)
+                            .load(imageFile)
+                            .placeholder(R.drawable.ic_product_placeholder)
+                            .error(R.drawable.ic_product_placeholder)
+                            .centerCrop()
+                            .into(ivProduct);
+                    } else {
+                        ivProduct.setImageResource(R.drawable.ic_product_placeholder);
+                    }
+                } else {
+                    // URL (file:///android_asset/ or http/https)
+                    Glide.with(context)
+                        .load(imageUrl)
+                        .placeholder(R.drawable.ic_product_placeholder)
+                        .error(R.drawable.ic_product_placeholder)
+                        .centerCrop()
+                        .into(ivProduct);
                 }
             } else {
                 ivProduct.setImageResource(R.drawable.ic_product_placeholder);

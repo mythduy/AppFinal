@@ -19,8 +19,14 @@ import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.ecommerceapp.adapters.AdminProductImageAdapter;
+import com.example.ecommerceapp.models.ProductImage;
+import com.example.ecommerceapp.utils.ImageCompressor;
 import com.example.ecommerceapp.utils.LogUtil;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.content.ContextCompat;
@@ -31,6 +37,7 @@ import com.google.android.material.button.MaterialButton;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 
 public class AddEditProductActivity extends AppCompatActivity {
@@ -45,8 +52,14 @@ public class AddEditProductActivity extends AppCompatActivity {
     private boolean isEditMode = false;
     private String selectedImagePath = null;
     
+    // Multiple images support
+    private RecyclerView rvProductImages;
+    private AdminProductImageAdapter imageAdapter;
+    private List<AdminProductImageAdapter.ImageItem> productImages;
+    
     // Activity result launchers
     private ActivityResultLauncher<Intent> galleryLauncher;
+    private ActivityResultLauncher<Intent> multipleImagesLauncher;
     private ActivityResultLauncher<Intent> cameraLauncher;
     private ActivityResultLauncher<String> permissionLauncher;
 
@@ -84,6 +97,10 @@ public class AddEditProductActivity extends AppCompatActivity {
 
         toolbar.setNavigationOnClickListener(v -> onBackPressed());
 
+        // Setup RecyclerView for images
+        rvProductImages = findViewById(R.id.rvProductImages);
+        setupImageGallery();
+
         setupCategorySpinner();
         setupImagePickerListeners();
 
@@ -106,7 +123,7 @@ public class AddEditProductActivity extends AppCompatActivity {
     }
 
     private void setupActivityResultLaunchers() {
-        // Gallery launcher
+        // Gallery launcher for single image (backward compatibility)
         galleryLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
@@ -114,6 +131,28 @@ public class AddEditProductActivity extends AppCompatActivity {
                     Uri imageUri = result.getData().getData();
                     if (imageUri != null) {
                         handleImageSelected(imageUri);
+                    }
+                }
+            }
+        );
+        
+        // Multiple images launcher (NEW!)
+        multipleImagesLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    Intent data = result.getData();
+                    
+                    if (data.getClipData() != null) {
+                        // Multiple images selected
+                        int count = data.getClipData().getItemCount();
+                        for (int i = 0; i < count && i < 10; i++) {
+                            Uri imageUri = data.getClipData().getItemAt(i).getUri();
+                            addImageToGallery(imageUri);
+                        }
+                    } else if (data.getData() != null) {
+                        // Single image selected
+                        addImageToGallery(data.getData());
                     }
                 }
             }
@@ -254,7 +293,10 @@ public class AddEditProductActivity extends AppCompatActivity {
             etStock.setText(String.valueOf(product.getStock()));
             etWarranty.setText(product.getWarranty());
             
-            // Load existing image
+            // Load existing images (NEW!)
+            loadProductImages(product.getId());
+            
+            // Load existing image (DEPRECATED - for backward compatibility)
             selectedImagePath = product.getImageUrl();
             if (selectedImagePath != null && !selectedImagePath.isEmpty()) {
                 File imageFile = new File(selectedImagePath);
@@ -363,6 +405,11 @@ public class AddEditProductActivity extends AppCompatActivity {
             
             success = dbHelper.updateProduct(product);
             
+            // Update product images
+            if (success && productImages != null && !productImages.isEmpty()) {
+                saveProductImages((int) product.getId());
+            }
+            
             if (success) {
                 Toast.makeText(this, "✅ Cập nhật sản phẩm thành công", Toast.LENGTH_SHORT).show();
                 finish();
@@ -388,10 +435,177 @@ public class AddEditProductActivity extends AppCompatActivity {
             long id = dbHelper.addProduct(newProduct);
             
             if (id != -1) {
+                // Save product images
+                if (productImages != null && !productImages.isEmpty()) {
+                    saveProductImages((int) id);
+                }
+                
                 Toast.makeText(this, "✅ Thêm sản phẩm thành công", Toast.LENGTH_SHORT).show();
                 finish();
             } else {
                 Toast.makeText(this, "❌ Lỗi khi thêm sản phẩm", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+    
+    /**
+     * Setup image gallery RecyclerView
+     */
+    private void setupImageGallery() {
+        productImages = new ArrayList<>();
+        
+        if (rvProductImages != null) {
+            rvProductImages.setLayoutManager(new GridLayoutManager(this, 3));
+            
+            imageAdapter = new AdminProductImageAdapter(this, new AdminProductImageAdapter.OnImageActionListener() {
+                @Override
+                public void onAddImageClick() {
+                    showImagePickerDialog();
+                }
+                
+                @Override
+                public void onDeleteImage(int position) {
+                    showDeleteImageConfirmation(position);
+                }
+                
+                @Override
+                public void onSetPrimaryImage(int position) {
+                    imageAdapter.setPrimaryImage(position);
+                    Toast.makeText(AddEditProductActivity.this, "Đã đặt làm ảnh chính", Toast.LENGTH_SHORT).show();
+                }
+            });
+            
+            imageAdapter.setImages(productImages);
+            rvProductImages.setAdapter(imageAdapter);
+        }
+    }
+    
+    /**
+     * Show dialog to choose image source
+     */
+    private void showImagePickerDialog() {
+        String[] options = {"Chọn từ thư viện", "Chụp ảnh", "Chọn nhiều ảnh"};
+        
+        new AlertDialog.Builder(this)
+            .setTitle("Thêm hình ảnh")
+            .setItems(options, (dialog, which) -> {
+                switch (which) {
+                    case 0:
+                        openImagePicker(false);
+                        break;
+                    case 1:
+                        openCamera();
+                        break;
+                    case 2:
+                        openImagePicker(true);
+                        break;
+                }
+            })
+            .show();
+    }
+    
+    /**
+     * Open image picker
+     */
+    private void openImagePicker(boolean multiple) {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("image/*");
+        
+        if (multiple) {
+            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            multipleImagesLauncher.launch(intent);
+        } else {
+            galleryLauncher.launch(intent);
+        }
+    }
+    
+    /**
+     * Launch camera intent
+     */
+    private void launchCamera() {
+        Intent cameraIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        if (cameraIntent.resolveActivity(getPackageManager()) != null) {
+            cameraLauncher.launch(cameraIntent);
+        }
+    }
+    
+    /**
+     * Add image to gallery (new URI)
+     */
+    private void addImageToGallery(Uri imageUri) {
+        if (productImages.size() >= 10) {
+            Toast.makeText(this, "Tối đa 10 ảnh", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        AdminProductImageAdapter.ImageItem item = new AdminProductImageAdapter.ImageItem(imageUri, productImages.isEmpty());
+        imageAdapter.addImage(item);
+    }
+    
+    /**
+     * Show delete confirmation dialog
+     */
+    private void showDeleteImageConfirmation(int position) {
+        new AlertDialog.Builder(this)
+            .setTitle("Xóa hình ảnh")
+            .setMessage("Bạn có chắc muốn xóa hình ảnh này?")
+            .setPositiveButton("Xóa", (dialog, which) -> {
+                imageAdapter.removeImage(position);
+                Toast.makeText(this, "Đã xóa hình ảnh", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("Hủy", null)
+            .show();
+    }
+    
+    /**
+     * Save product images to database
+     */
+    private void saveProductImages(int productId) {
+        List<AdminProductImageAdapter.ImageItem> images = imageAdapter.getImages();
+        if (images == null || images.isEmpty()) {
+            return;
+        }
+        
+        // Delete old images
+        dbHelper.deleteAllProductImages(productId);
+        
+        // Save new images
+        for (int i = 0; i < images.size(); i++) {
+            AdminProductImageAdapter.ImageItem item = images.get(i);
+            String imagePath = null;
+            
+            // Compress and save if it's a URI
+            if (item.imageUri != null) {
+                imagePath = ImageCompressor.compressAndSave(this, item.imageUri, productId, i);
+            } else if (item.imagePath != null) {
+                imagePath = item.imagePath;
+            }
+            
+            if (imagePath != null) {
+                dbHelper.insertProductImage(productId, imagePath, i, item.isPrimary);
+            }
+        }
+        
+        LogUtil.d("AddEditProduct", "Saved " + images.size() + " images for product " + productId);
+    }
+    
+    /**
+     * Load existing product images
+     */
+    private void loadProductImages(int productId) {
+        List<ProductImage> existingImages = dbHelper.getProductImages(productId);
+        
+        if (existingImages != null && !existingImages.isEmpty()) {
+            productImages.clear();
+            
+            for (ProductImage img : existingImages) {
+                AdminProductImageAdapter.ImageItem item = 
+                    new AdminProductImageAdapter.ImageItem(img.getImageUrl(), img.isPrimary());
+                productImages.add(item);
+            }
+            
+            if (imageAdapter != null) {
+                imageAdapter.setImages(productImages);
             }
         }
     }

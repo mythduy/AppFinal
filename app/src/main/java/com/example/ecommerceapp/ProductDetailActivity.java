@@ -3,25 +3,46 @@ package com.example.ecommerceapp;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.View;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.viewpager2.widget.ViewPager2;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.example.ecommerceapp.adapters.ProductImagePagerAdapter;
+import com.example.ecommerceapp.adapters.ProductImageThumbnailAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
+import com.example.ecommerceapp.models.ProductImage;
 import com.google.android.material.appbar.CollapsingToolbarLayout;
 import com.google.android.material.button.MaterialButton;
 import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class ProductDetailActivity extends AppCompatActivity {
+    // Image gallery views
+    private ViewPager2 viewPagerImages;
+    private RecyclerView rvThumbnails;
+    private LinearLayout layoutIndicators;
+    private TextView tvImageCounter;
+    private ProductImagePagerAdapter imagePagerAdapter;
+    private ProductImageThumbnailAdapter thumbnailAdapter;
+    private List<ProductImage> productImages;
+    private Handler autoScrollHandler;
+    private Runnable autoScrollRunnable;
+    private int currentImagePosition = 0;
+    
     private ImageView ivProduct;
     private TextView tvName, tvPrice, tvDescription, tvCategory, tvStock;
     private TextView tvSKU, tvWarranty, tvQuantity, tvTotalPrice, tvRating;
@@ -40,6 +61,7 @@ public class ProductDetailActivity extends AppCompatActivity {
     private DatabaseHelper dbHelper;
     private Product product;
     private int userId;
+    private boolean isAdmin;
     private int quantity = 1;
     private boolean isFavorite = false;
 
@@ -50,6 +72,13 @@ public class ProductDetailActivity extends AppCompatActivity {
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
         userId = prefs.getInt("user_id", -1);
+        String userRole = prefs.getString("user_role", "customer");
+        isAdmin = userRole != null && "admin".equalsIgnoreCase(userRole.trim());
+        
+        // Debug log
+        android.util.Log.d("ProductDetail", "userId = " + userId);
+        android.util.Log.d("ProductDetail", "userRole = " + userRole);
+        android.util.Log.d("ProductDetail", "isAdmin = " + isAdmin);
 
         dbHelper = new DatabaseHelper(this);
 
@@ -73,7 +102,14 @@ public class ProductDetailActivity extends AppCompatActivity {
     private void initViews() {
         collapsingToolbar = findViewById(R.id.collapsingToolbar);
         toolbar = findViewById(R.id.toolbar);
-        ivProduct = findViewById(R.id.ivProduct);
+        
+        // Image gallery views
+        viewPagerImages = findViewById(R.id.viewPagerImages);
+        rvThumbnails = findViewById(R.id.rvThumbnails);
+        layoutIndicators = findViewById(R.id.layoutIndicators);
+        tvImageCounter = findViewById(R.id.tvImageCounter);
+        ivProduct = findViewById(R.id.ivProduct); // Keep for backward compatibility
+        
         tvName = findViewById(R.id.tvName);
         tvPrice = findViewById(R.id.tvPrice);
         tvDescription = findViewById(R.id.tvDescription);
@@ -107,7 +143,8 @@ public class ProductDetailActivity extends AppCompatActivity {
         
         // Setup reviews RecyclerView
         rvReviews.setLayoutManager(new androidx.recyclerview.widget.LinearLayoutManager(this));
-        reviewAdapter = new com.example.ecommerceapp.adapters.ReviewAdapter(this);
+        reviewAdapter = new com.example.ecommerceapp.adapters.ReviewAdapter(this, userId, isAdmin);
+        reviewAdapter.setOnReplyClickListener(this::showSellerReplyDialog);
         rvReviews.setAdapter(reviewAdapter);
     }
 
@@ -224,33 +261,38 @@ public class ProductDetailActivity extends AppCompatActivity {
             // Initial quantity and total
             updateQuantityAndTotal();
 
-            // Load product image - support both file path and URL
-            if (product.getImageUrl() != null && !product.getImageUrl().isEmpty()) {
-                java.io.File imageFile = new java.io.File(product.getImageUrl());
-                if (imageFile.exists()) {
-                    // Load from internal storage
-                    Glide.with(this)
-                        .load(imageFile)
-                        .placeholder(R.drawable.ic_product_placeholder)
-                        .error(R.drawable.ic_product_placeholder)
-                        .centerCrop()
-                        .into(ivProduct);
-                } else if (product.getImageUrl().startsWith("http://") || 
-                          product.getImageUrl().startsWith("https://")) {
-                    // Try loading as URL if it's a valid URL
-                    Glide.with(this)
-                        .load(product.getImageUrl())
-                        .placeholder(R.drawable.ic_product_placeholder)
-                        .error(R.drawable.ic_product_placeholder)
-                        .diskCacheStrategy(DiskCacheStrategy.ALL)
-                        .centerCrop()
-                        .into(ivProduct);
+            // Load product images (NEW!)
+            loadProductImages(product.getId());
+
+            // Load product image - support both file path and URL (DEPRECATED - kept for backward compatibility)
+            if (ivProduct != null && (productImages == null || productImages.isEmpty())) {
+                if (product.getImageUrl() != null && !product.getImageUrl().isEmpty()) {
+                    java.io.File imageFile = new java.io.File(product.getImageUrl());
+                    if (imageFile.exists()) {
+                        // Load from internal storage
+                        Glide.with(this)
+                            .load(imageFile)
+                            .placeholder(R.drawable.ic_product_placeholder)
+                            .error(R.drawable.ic_product_placeholder)
+                            .centerCrop()
+                            .into(ivProduct);
+                    } else if (product.getImageUrl().startsWith("http://") || 
+                              product.getImageUrl().startsWith("https://")) {
+                        // Try loading as URL if it's a valid URL
+                        Glide.with(this)
+                            .load(product.getImageUrl())
+                            .placeholder(R.drawable.ic_product_placeholder)
+                            .error(R.drawable.ic_product_placeholder)
+                            .diskCacheStrategy(DiskCacheStrategy.ALL)
+                            .centerCrop()
+                            .into(ivProduct);
+                    } else {
+                        // Invalid path - use placeholder
+                        ivProduct.setImageResource(R.drawable.ic_product_placeholder);
+                    }
                 } else {
-                    // Invalid path - use placeholder
                     ivProduct.setImageResource(R.drawable.ic_product_placeholder);
                 }
-            } else {
-                ivProduct.setImageResource(R.drawable.ic_product_placeholder);
             }
 
             // Check if product is in wishlist
@@ -618,9 +660,272 @@ public class ProductDetailActivity extends AppCompatActivity {
         dialog.show();
     }
 
+    private void showSellerReplyDialog(com.example.ecommerceapp.models.Review review) {
+        // Check if user is admin
+        if (!isAdmin) {
+            Toast.makeText(this, "⚠️ Chỉ admin mới có thể phản hồi đánh giá", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        // Create dialog
+        androidx.appcompat.app.AlertDialog.Builder builder = new androidx.appcompat.app.AlertDialog.Builder(this);
+        android.view.View dialogView = getLayoutInflater().inflate(R.layout.dialog_seller_reply, null);
+        builder.setView(dialogView);
+        
+        TextView tvReviewUserName = dialogView.findViewById(R.id.tvReviewUserName);
+        TextView tvReviewRating = dialogView.findViewById(R.id.tvReviewRating);
+        TextView tvReviewComment = dialogView.findViewById(R.id.tvReviewComment);
+        com.google.android.material.textfield.TextInputEditText etReply = dialogView.findViewById(R.id.etReply);
+        com.google.android.material.textfield.TextInputLayout tilReply = dialogView.findViewById(R.id.tilReply);
+        MaterialButton btnCancel = dialogView.findViewById(R.id.btnCancel);
+        MaterialButton btnSubmit = dialogView.findViewById(R.id.btnSubmit);
+        
+        // Fill review info
+        tvReviewUserName.setText(review.getUserName());
+        tvReviewRating.setText("⭐ " + String.format("%.1f", review.getRating()));
+        tvReviewComment.setText(review.getComment());
+        
+        // Pre-fill existing reply if any
+        if (review.hasSellerReply()) {
+            etReply.setText(review.getSellerReply());
+            btnSubmit.setText("Cập nhật phản hồi");
+        }
+        
+        androidx.appcompat.app.AlertDialog dialog = builder.create();
+        
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        
+        btnSubmit.setOnClickListener(v -> {
+            String reply = etReply.getText().toString().trim();
+            
+            if (reply.isEmpty()) {
+                if (tilReply != null) {
+                    tilReply.setError("Vui lòng nhập nội dung phản hồi");
+                }
+                etReply.requestFocus();
+                return;
+            }
+            
+            if (reply.length() < 10) {
+                if (tilReply != null) {
+                    tilReply.setError("Phản hồi phải có ít nhất 10 ký tự");
+                }
+                return;
+            }
+            
+            // Clear error
+            if (tilReply != null) {
+                tilReply.setError(null);
+            }
+            
+            // Disable button to prevent double submit
+            btnSubmit.setEnabled(false);
+            btnSubmit.setText("Đang gửi...");
+            
+            // Save reply to database
+            boolean success = dbHelper.addSellerReply(review.getId(), reply);
+            
+            if (success) {
+                Toast.makeText(this, "✅ Đã gửi phản hồi thành công", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                
+                // Reload reviews list
+                loadReviews();
+            } else {
+                Toast.makeText(this, "❌ Lỗi khi gửi phản hồi", Toast.LENGTH_SHORT).show();
+                btnSubmit.setEnabled(true);
+                btnSubmit.setText(review.hasSellerReply() ? "Cập nhật phản hồi" : "Gửi phản hồi");
+            }
+        });
+        
+        dialog.show();
+    }
+    
+    /**
+     * Load and setup product images gallery
+     */
+    private void loadProductImages(int productId) {
+        productImages = dbHelper.getProductImages(productId);
+        
+        if (productImages == null || productImages.isEmpty()) {
+            // No images found, hide gallery components
+            if (viewPagerImages != null) viewPagerImages.setVisibility(View.GONE);
+            if (rvThumbnails != null) rvThumbnails.setVisibility(View.GONE);
+            if (layoutIndicators != null) layoutIndicators.setVisibility(View.GONE);
+            if (tvImageCounter != null) tvImageCounter.setVisibility(View.GONE);
+            return;
+        }
+        
+        // Show ViewPager2
+        if (viewPagerImages != null) {
+            viewPagerImages.setVisibility(View.VISIBLE);
+            
+            // Setup adapter
+            imagePagerAdapter = new ProductImagePagerAdapter(this);
+            imagePagerAdapter.setImages(productImages);
+            viewPagerImages.setAdapter(imagePagerAdapter);
+            
+            // Page change callback
+            viewPagerImages.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+                @Override
+                public void onPageSelected(int position) {
+                    currentImagePosition = position;
+                    updateImageCounter(position);
+                    updateIndicators(position);
+                    if (thumbnailAdapter != null) {
+                        thumbnailAdapter.setSelectedPosition(position);
+                        rvThumbnails.smoothScrollToPosition(position);
+                    }
+                    resetAutoScroll();
+                }
+            });
+        }
+        
+        // Setup thumbnail gallery
+        if (rvThumbnails != null && productImages.size() > 1) {
+            rvThumbnails.setVisibility(View.VISIBLE);
+            rvThumbnails.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+            
+            thumbnailAdapter = new ProductImageThumbnailAdapter(this);
+            thumbnailAdapter.setImages(productImages);
+            thumbnailAdapter.setOnThumbnailClickListener(position -> {
+                if (viewPagerImages != null) {
+                    viewPagerImages.setCurrentItem(position, true);
+                }
+            });
+            rvThumbnails.setAdapter(thumbnailAdapter);
+        }
+        
+        // Setup indicators
+        if (layoutIndicators != null && productImages.size() > 1 && productImages.size() <= 5) {
+            layoutIndicators.setVisibility(View.VISIBLE);
+            setupIndicators();
+        }
+        
+        // Setup counter
+        if (tvImageCounter != null && productImages.size() > 1) {
+            tvImageCounter.setVisibility(View.VISIBLE);
+            updateImageCounter(0);
+        }
+        
+        // Start auto scroll if multiple images
+        if (productImages.size() > 1) {
+            startAutoScroll();
+        }
+    }
+    
+    /**
+     * Setup indicator dots
+     */
+    private void setupIndicators() {
+        if (layoutIndicators == null || productImages == null) return;
+        
+        layoutIndicators.removeAllViews();
+        
+        int indicatorSize = (int) (8 * getResources().getDisplayMetrics().density);
+        int indicatorMargin = (int) (4 * getResources().getDisplayMetrics().density);
+        
+        for (int i = 0; i < productImages.size(); i++) {
+            View indicator = new View(this);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(indicatorSize, indicatorSize);
+            params.setMargins(indicatorMargin, 0, indicatorMargin, 0);
+            indicator.setLayoutParams(params);
+            indicator.setBackground(getDrawable(R.drawable.indicator_inactive));
+            layoutIndicators.addView(indicator);
+        }
+        
+        updateIndicators(0);
+    }
+    
+    /**
+     * Update indicator active state
+     */
+    private void updateIndicators(int position) {
+        if (layoutIndicators == null) return;
+        
+        for (int i = 0; i < layoutIndicators.getChildCount(); i++) {
+            View indicator = layoutIndicators.getChildAt(i);
+            indicator.setBackground(getDrawable(
+                i == position ? R.drawable.indicator_active : R.drawable.indicator_inactive
+            ));
+        }
+    }
+    
+    /**
+     * Update image counter text
+     */
+    private void updateImageCounter(int position) {
+        if (tvImageCounter != null && productImages != null) {
+            tvImageCounter.setText((position + 1) + "/" + productImages.size());
+        }
+    }
+    
+    /**
+     * Start auto scroll for images
+     */
+    private void startAutoScroll() {
+        if (autoScrollHandler == null) {
+            autoScrollHandler = new Handler();
+        }
+        
+        if (autoScrollRunnable == null) {
+            autoScrollRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    if (viewPagerImages != null && productImages != null && productImages.size() > 1) {
+                        int nextPosition = (currentImagePosition + 1) % productImages.size();
+                        viewPagerImages.setCurrentItem(nextPosition, true);
+                        autoScrollHandler.postDelayed(this, 4000); // 4 seconds
+                    }
+                }
+            };
+        }
+        
+        autoScrollHandler.postDelayed(autoScrollRunnable, 4000);
+    }
+    
+    /**
+     * Reset auto scroll timer
+     */
+    private void resetAutoScroll() {
+        if (autoScrollHandler != null && autoScrollRunnable != null) {
+            autoScrollHandler.removeCallbacks(autoScrollRunnable);
+            autoScrollHandler.postDelayed(autoScrollRunnable, 4000);
+        }
+    }
+    
+    /**
+     * Stop auto scroll
+     */
+    private void stopAutoScroll() {
+        if (autoScrollHandler != null && autoScrollRunnable != null) {
+            autoScrollHandler.removeCallbacks(autoScrollRunnable);
+        }
+    }
+
     @Override
     public void onBackPressed() {
         super.onBackPressed();
         overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
+    }
+    
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopAutoScroll();
+    }
+    
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (productImages != null && productImages.size() > 1) {
+            startAutoScroll();
+        }
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        stopAutoScroll();
     }
 }

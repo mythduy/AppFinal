@@ -46,13 +46,42 @@ public class CheckoutProductAdapter extends RecyclerView.Adapter<CheckoutProduct
         holder.tvProductName.setText(item.getProductName());
         holder.tvQuantity.setText("Quantity: " + item.getQuantity());
         
-        // Load image
-        if (item.getImageUrl() != null && !item.getImageUrl().isEmpty()) {
-            Glide.with(context)
-                .load(item.getImageUrl())
-                .placeholder(R.drawable.ic_category_default)
-                .error(R.drawable.ic_category_default)
-                .into(holder.ivProduct);
+        // Load image with proper path handling
+        String imageUrl = item.getImageUrl();
+        if (imageUrl != null && !imageUrl.isEmpty()) {
+            // Build full path if it's a relative path
+            if (!imageUrl.startsWith("/") && !imageUrl.startsWith("file://") && !imageUrl.startsWith("http")) {
+                // Relative path - build full path
+                java.io.File imageFile = new java.io.File(context.getFilesDir() + "/products/" + imageUrl);
+                if (imageFile.exists()) {
+                    Glide.with(context)
+                        .load(imageFile)
+                        .placeholder(R.drawable.ic_category_default)
+                        .error(R.drawable.ic_category_default)
+                        .into(holder.ivProduct);
+                } else {
+                    holder.ivProduct.setImageResource(R.drawable.ic_category_default);
+                }
+            } else if (imageUrl.startsWith("/")) {
+                // Absolute path
+                java.io.File imageFile = new java.io.File(imageUrl);
+                if (imageFile.exists()) {
+                    Glide.with(context)
+                        .load(imageFile)
+                        .placeholder(R.drawable.ic_category_default)
+                        .error(R.drawable.ic_category_default)
+                        .into(holder.ivProduct);
+                } else {
+                    holder.ivProduct.setImageResource(R.drawable.ic_category_default);
+                }
+            } else {
+                // URL (file:///android_asset/ or http/https)
+                Glide.with(context)
+                    .load(imageUrl)
+                    .placeholder(R.drawable.ic_category_default)
+                    .error(R.drawable.ic_category_default)
+                    .into(holder.ivProduct);
+            }
         } else {
             holder.ivProduct.setImageResource(R.drawable.ic_category_default);
         }
