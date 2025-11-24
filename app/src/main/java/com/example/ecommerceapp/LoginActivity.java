@@ -75,8 +75,10 @@ public class LoginActivity extends AppCompatActivity {
     private void applyAnimations() {
         // Animate card entrance
         View headerSection = findViewById(R.id.headerSection);
-        Animation fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in_scale);
-        headerSection.startAnimation(fadeIn);
+        if (headerSection != null) {
+            Animation fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in_scale);
+            headerSection.startAnimation(fadeIn);
+        }
     }
 
     private void login() {

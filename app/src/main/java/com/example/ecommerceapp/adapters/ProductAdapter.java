@@ -76,7 +76,7 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
         CardView cardView;
         ImageView ivProduct, ivFavorite;
         TextView tvName, tvPrice, tvStock, tvBadge, tvOutOfStock;
-        ImageButton btnAddToCart;
+        View btnAddToCart;
 
         ProductViewHolder(@NonNull View itemView) {
             super(itemView);

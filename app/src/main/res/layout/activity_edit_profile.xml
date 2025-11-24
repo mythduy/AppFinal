@@ -46,7 +46,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Profile Photo"
+                        android:text="Ảnh đại diện"
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:textColor="@color/colorTextPrimary"
@@ -79,7 +79,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tap to change photo"
+                        android:text="Nhấn để thay đổi ảnh"
                         android:textSize="12sp"
                         android:textColor="@color/colorTextSecondary"
                         android:layout_marginTop="12dp" />
@@ -105,7 +105,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Basic Information"
+                        android:text="Thông tin cơ bản"
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:textColor="@color/colorTextPrimary"
@@ -123,7 +123,7 @@
                             android:id="@+id/etFullName"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Full Name"
+                            android:hint="Họ và tên"
                             android:inputType="textPersonName" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -139,7 +139,7 @@
                             android:id="@+id/etBio"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Bio"
+                            android:hint="Giới thiệu"
                             android:minLines="2"
                             android:maxLines="4"
                             android:gravity="top"
@@ -150,7 +150,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Gender"
+                        android:text="Giới tính"
                         android:textSize="12sp"
                         android:textColor="@color/colorTextSecondary"
                         android:layout_marginBottom="8dp" />
@@ -167,7 +167,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Male"
+                            android:text="Nam"
                             android:textSize="14sp" />
 
                         <RadioButton
@@ -175,7 +175,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Female"
+                            android:text="Nữ"
                             android:textSize="14sp" />
 
                         <RadioButton
@@ -183,7 +183,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Other"
+                            android:text="Khác"
                             android:textSize="14sp" />
                     </RadioGroup>
 
@@ -199,7 +199,7 @@
                             android:id="@+id/etDateOfBirth"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Date of Birth"
+                            android:hint="Ngày sinh"
                             android:focusable="false"
                             android:clickable="true"
                             android:inputType="none" />
@@ -226,7 +226,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Contact Information"
+                        android:text="Thông tin liên hệ"
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:textColor="@color/colorTextPrimary"
@@ -259,7 +259,7 @@
                             android:id="@+id/etPhone"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:hint="Phone Number"
+                            android:hint="Số điện thoại"
                             android:inputType="phone" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -282,7 +282,7 @@
             android:id="@+id/btnSave"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:text="Save Changes"
+            android:text="Lưu thay đổi"
             android:textSize="15sp"
             android:textStyle="bold"
             android:textColor="@color/colorWhite"

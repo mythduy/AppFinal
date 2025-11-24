@@ -6,9 +6,10 @@
     android:background="@drawable/bg_login_gradient"
     android:fillViewport="true">
 
-    <RelativeLayout
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
         <!-- Header Section with Material Design -->
         <LinearLayout
@@ -48,10 +49,9 @@
         </LinearLayout>
 
         <!-- Register Card with Material Design -->
-        <androidx.cardview.widget.CardView
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_below="@id/headerSection"
             android:layout_marginLeft="20dp"
             android:layout_marginRight="20dp"
             android:layout_marginBottom="24dp"
@@ -63,16 +63,17 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="28dp"
+                android:padding="24dp"
                 android:animateLayoutChanges="true">
 
                 <!-- Title with Material Typography -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Create Account"
+                    android:layout_gravity="center"
+                    android:text="Tạo tài khoản"
                     android:textColor="@color/colorTextPrimary"
-                    android:textSize="32sp"
+                    android:textSize="28sp"
                     android:textStyle="bold"
                     android:fontFamily="sans-serif-medium"
                     android:layout_marginBottom="4dp" />
@@ -80,9 +81,10 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Sign up to get started"
+                    android:layout_gravity="center"
+                    android:text="Đăng ký để bắt đầu mua sắm"
                     android:textColor="@color/colorTextSecondary"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:fontFamily="sans-serif"
                     android:layout_marginBottom="24dp" />
 
@@ -90,8 +92,8 @@
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:hint="Full Name"
+                    android:layout_marginBottom="12dp"
+                    android:hint="Họ và tên"
                     app:boxBackgroundMode="outline"
                     app:boxStrokeColor="@color/colorPrimary"
                     app:boxStrokeWidth="2dp"
@@ -119,8 +121,8 @@
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:hint="Phone Number"
+                    android:layout_marginBottom="12dp"
+                    android:hint="Số điện thoại"
                     app:boxBackgroundMode="outline"
                     app:boxStrokeColor="@color/colorPrimary"
                     app:boxStrokeWidth="2dp"
@@ -149,8 +151,8 @@
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:hint="Email Address"
+                    android:layout_marginBottom="12dp"
+                    android:hint="Địa chỉ Email"
                     app:boxBackgroundMode="outline"
                     app:boxStrokeColor="@color/colorPrimary"
                     app:boxStrokeWidth="2dp"
@@ -180,8 +182,8 @@
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:hint="Username"
+                    android:layout_marginBottom="12dp"
+                    android:hint="Tên đăng nhập"
                     app:boxBackgroundMode="outline"
                     app:boxStrokeColor="@color/colorPrimary"
                     app:boxStrokeWidth="2dp"
@@ -192,7 +194,7 @@
                     app:startIconDrawable="@drawable/ic_profile"
                     app:startIconTint="@color/colorPrimary"
                     app:hintTextColor="@color/colorPrimary"
-                    app:helperText="Choose a unique username"
+                    app:helperText="Chọn tên đăng nhập duy nhất"
                     app:helperTextTextColor="@color/colorTextSecondary"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
 
@@ -211,8 +213,8 @@
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:hint="Password"
+                    android:layout_marginBottom="12dp"
+                    android:hint="Mật khẩu"
                     app:boxBackgroundMode="outline"
                     app:boxStrokeColor="@color/colorPrimary"
                     app:boxStrokeWidth="2dp"
@@ -244,8 +246,8 @@
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
-                    android:hint="Confirm Password"
+                    android:layout_marginBottom="20dp"
+                    android:hint="Xác nhận mật khẩu"
                     app:boxBackgroundMode="outline"
                     app:boxStrokeColor="@color/colorPrimary"
                     app:boxStrokeWidth="2dp"
@@ -265,38 +267,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="textPassword"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:textColor="@color/colorTextPrimary"
-                        android:padding="16dp" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <!-- Material TextInputLayout for Address -->
-                <com.google.android.material.textfield.TextInputLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="20dp"
-                    android:hint="Address"
-                    app:boxBackgroundMode="outline"
-                    app:boxStrokeColor="@color/colorPrimary"
-                    app:boxStrokeWidth="2dp"
-                    app:boxCornerRadiusTopStart="12dp"
-                    app:boxCornerRadiusTopEnd="12dp"
-                    app:boxCornerRadiusBottomStart="12dp"
-                    app:boxCornerRadiusBottomEnd="12dp"
-                    app:startIconDrawable="@android:drawable/ic_dialog_map"
-                    app:startIconTint="@color/colorPrimary"
-                    app:hintTextColor="@color/colorPrimary"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etAddress"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="textPostalAddress"
-                        android:textSize="16sp"
-                        android:textColor="@color/colorTextPrimary"
-                        android:padding="16dp" />
+                        android:padding="14dp" />
 
                 </com.google.android.material.textfield.TextInputLayout>
 
@@ -318,7 +291,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="I agree to the Terms and Conditions and Privacy Policy"
+                        android:text="Tôi đồng ý với Điều khoản và Chính sách bảo mật"
                         android:textColor="@color/colorTextSecondary"
                         android:textSize="13sp"
                         android:fontFamily="sans-serif"
@@ -330,10 +303,10 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRegister"
                     android:layout_width="match_parent"
-                    android:layout_height="60dp"
-                    android:text="Sign Up"
+                    android:layout_height="54dp"
+                    android:text="ĐĂNG KÝ"
                     android:textColor="@android:color/white"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="0.05"
@@ -345,95 +318,8 @@
                     app:iconGravity="textStart"
                     app:iconTint="@android:color/white"
                     app:iconPadding="8dp"
+                    android:layout_marginBottom="20dp"
                     style="@style/Widget.MaterialComponents.Button.UnelevatedButton" />
-
-                <!-- Divider -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginTop="24dp"
-                    android:layout_marginBottom="24dp">
-                    
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1"
-                        android:background="@color/colorBorder" />
-                        
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text=" or sign up with "
-                        android:textSize="13sp"
-                        android:textColor="@color/colorTextSecondary"
-                        android:fontFamily="sans-serif"
-                        android:paddingHorizontal="12dp" />
-                        
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1"
-                        android:background="@color/colorBorder" />
-                </LinearLayout>
-
-                <!-- Social Signup Buttons -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center"
-                    android:layout_marginBottom="24dp">
-                    
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/btnGoogleSignup"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:layout_marginEnd="16dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        app:cardCornerRadius="28dp"
-                        app:cardElevation="2dp"
-                        app:strokeColor="@color/colorBorder"
-                        app:strokeWidth="1dp"
-                        app:cardBackgroundColor="@color/colorWhite"
-                        app:rippleColor="@color/colorPrimary">
-
-                        <ImageView
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:layout_gravity="center"
-                            android:src="@drawable/ic_search"
-                            app:tint="@color/colorPrimary"
-                            android:contentDescription="Google Signup" />
-
-                    </com.google.android.material.card.MaterialCardView>
-                        
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/btnFacebookSignup"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        app:cardCornerRadius="28dp"
-                        app:cardElevation="2dp"
-                        app:strokeColor="@color/colorBorder"
-                        app:strokeWidth="1dp"
-                        app:cardBackgroundColor="@color/colorWhite"
-                        app:rippleColor="@color/colorPrimary">
-
-                        <ImageView
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:layout_gravity="center"
-                            android:src="@drawable/ic_profile"
-                            app:tint="@color/colorPrimary"
-                            android:contentDescription="Facebook Signup" />
-
-                    </com.google.android.material.card.MaterialCardView>
-
-                </LinearLayout>
 
                 <!-- Login Link with Material Design -->
                 <TextView
@@ -441,19 +327,19 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:text="Already have an account? Sign In"
+                    android:text="Đã có tài khoản? Đăng nhập ngay"
                     android:textColor="@color/colorPrimary"
-                    android:textSize="15sp"
+                    android:textSize="13sp"
                     android:fontFamily="sans-serif-medium"
                     android:clickable="true"
                     android:focusable="true"
                     android:background="?attr/selectableItemBackground"
-                    android:padding="8dp" />
+                    android:padding="6dp" />
 
             </LinearLayout>
 
-        </androidx.cardview.widget.CardView>
+        </com.google.android.material.card.MaterialCardView>
 
-    </RelativeLayout>
+    </LinearLayout>
 
 </ScrollView>

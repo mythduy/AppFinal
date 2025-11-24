@@ -45,9 +45,11 @@ public class ShippingAddressesActivity extends AppCompatActivity {
         toolbar = findViewById(R.id.toolbar);
         rvAddresses = findViewById(R.id.rvAddresses);
         layoutEmpty = findViewById(R.id.layoutEmpty);
-        MaterialButton btnAddAddress = findViewById(R.id.btnAddAddress);
+        View btnAddAddress = findViewById(R.id.btnAddAddress);
 
-        btnAddAddress.setOnClickListener(v -> showAddAddressDialog());
+        if (btnAddAddress != null) {
+            btnAddAddress.setOnClickListener(v -> showAddAddressDialog());
+        }
     }
 
     private void setupToolbar() {

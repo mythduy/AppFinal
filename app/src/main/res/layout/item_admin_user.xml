@@ -56,7 +56,7 @@
                     android:paddingEnd="8dp"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
-                    android:text="USER"
+                    android:text="NGƯỜI DÙNG"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 

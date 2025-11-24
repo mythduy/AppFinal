@@ -27,7 +27,7 @@
         android:id="@+id/tvCategory"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Category"
+        android:text="Danh mục"
         android:textSize="13sp"
         android:textColor="@color/colorTextPrimary"
         android:textAlignment="center"

@@ -21,7 +21,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Electronics Shop"
+            android:text="Cửa hàng điện tử"
             android:textColor="@android:color/white"
             android:textSize="28sp"
             android:textStyle="bold"

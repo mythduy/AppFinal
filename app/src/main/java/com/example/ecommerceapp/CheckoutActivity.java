@@ -323,8 +323,11 @@ public class CheckoutActivity extends AppCompatActivity {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
         String orderDate = sdf.format(new Date());
 
+        // Get full address safely
+        String fullAddress = selectedAddress != null ? selectedAddress.getFullAddress() : "";
+        
         Order order = new Order(0, userId, orderDate, totalAmount,
-                Order.STATUS_PENDING, selectedAddress.getFullAddress(), paymentMethod);
+                Order.STATUS_PENDING, fullAddress, paymentMethod);
 
         long orderId = dbHelper.createOrder(order, selectedCartItems);
 

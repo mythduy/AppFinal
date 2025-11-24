@@ -20,11 +20,10 @@ import com.google.android.material.textfield.TextInputLayout;
 
 public class RegisterActivity extends AppCompatActivity {
     private TextInputEditText etUsername, etEmail, etPassword, etConfirmPassword,
-            etFullName, etPhone, etAddress;
+            etFullName, etPhone;
     private MaterialButton btnRegister;
     private TextView tvLogin;
     private MaterialCheckBox cbTerms;
-    private MaterialCardView btnGoogleSignup, btnFacebookSignup;
     private DatabaseHelper dbHelper;
 
     @Override
@@ -41,12 +40,9 @@ public class RegisterActivity extends AppCompatActivity {
         etConfirmPassword = findViewById(R.id.etConfirmPassword);
         etFullName = findViewById(R.id.etFullName);
         etPhone = findViewById(R.id.etPhone);
-        etAddress = findViewById(R.id.etAddress);
         btnRegister = findViewById(R.id.btnRegister);
         tvLogin = findViewById(R.id.tvLogin);
         cbTerms = findViewById(R.id.cbTerms);
-        btnGoogleSignup = findViewById(R.id.btnGoogleSignup);
-        btnFacebookSignup = findViewById(R.id.btnFacebookSignup);
 
         // Apply animations
         applyAnimations();
@@ -60,14 +56,6 @@ public class RegisterActivity extends AppCompatActivity {
         tvLogin.setOnClickListener(v -> {
             finish();
             overridePendingTransition(android.R.anim.slide_in_left, android.R.anim.slide_out_right);
-        });
-
-        btnGoogleSignup.setOnClickListener(v -> {
-            Toast.makeText(this, "Google Signup coming soon!", Toast.LENGTH_SHORT).show();
-        });
-
-        btnFacebookSignup.setOnClickListener(v -> {
-            Toast.makeText(this, "Facebook Signup coming soon!", Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -126,11 +114,10 @@ public class RegisterActivity extends AppCompatActivity {
         String confirmPassword = etConfirmPassword.getText().toString().trim();
         String fullName = etFullName.getText().toString().trim();
         String phone = etPhone.getText().toString().trim();
-        String address = etAddress.getText().toString().trim();
 
         // Validate all fields
         if (username.isEmpty() || email.isEmpty() || password.isEmpty() ||
-                fullName.isEmpty() || phone.isEmpty() || address.isEmpty()) {
+                fullName.isEmpty() || phone.isEmpty()) {
             Toast.makeText(this, "⚠️ Vui lòng nhập đầy đủ thông tin", Toast.LENGTH_SHORT).show();
             Animation shake = AnimationUtils.loadAnimation(this, android.R.anim.fade_in);
             btnRegister.startAnimation(shake);
@@ -171,7 +158,7 @@ public class RegisterActivity extends AppCompatActivity {
         btnRegister.setText("Đang đăng ký...");
 
         // Perform registration
-        User user = new User(0, username, email, password, fullName, phone, address);
+        User user = new User(0, username, email, password, fullName, phone, "");
         long result = dbHelper.registerUser(user);
 
         if (result != -1) {
