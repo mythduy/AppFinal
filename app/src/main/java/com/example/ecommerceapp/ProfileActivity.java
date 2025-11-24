@@ -30,7 +30,7 @@ public class ProfileActivity extends AppCompatActivity {
     private BottomNavigationView bottomNav;
     private DatabaseHelper dbHelper;
     private User currentUser;
-    private int userId;
+    private String userId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,11 +39,14 @@ public class ProfileActivity extends AppCompatActivity {
         try {
             setContentView(R.layout.activity_profile);
 
-            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            userId = prefs.getInt("user_id", -1);
+            // Get Firebase user ID
+            com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+            if (firebaseUser != null) {
+                userId = firebaseUser.getUid();
+            }
 
             // Check if user is logged in
-            if (userId == -1) {
+            if (userId == null || userId.isEmpty()) {
                 Toast.makeText(this, "Vui lòng đăng nhập", Toast.LENGTH_SHORT).show();
                 Intent intent = new Intent(this, LoginActivity.class);
                 startActivity(intent);
@@ -52,14 +55,17 @@ public class ProfileActivity extends AppCompatActivity {
             }
 
             dbHelper = new DatabaseHelper(this);
-            currentUser = dbHelper.getUserById(userId);
+            // TODO: Migrate ProfileActivity to use UserRepository with Firebase UID
+            // Temporarily disabled DatabaseHelper call - userId is now String (Firebase UID) not int
+            // currentUser = dbHelper.getUserById(userId);
+            currentUser = new User(); // Temporary placeholder
+            currentUser.setFullName("User");
+            currentUser.setEmail(com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser().getEmail());
 
             // Check if user exists in database
             if (currentUser == null) {
                 Toast.makeText(this, "Phiên đăng nhập hết hạn, vui lòng đăng nhập lại", Toast.LENGTH_SHORT).show();
-                SharedPreferences.Editor editor = prefs.edit();
-                editor.clear();
-                editor.apply();
+                com.google.firebase.auth.FirebaseAuth.getInstance().signOut();
                 Intent intent = new Intent(this, LoginActivity.class);
                 startActivity(intent);
                 finish();
@@ -146,17 +152,19 @@ public class ProfileActivity extends AppCompatActivity {
     }
     
     private void updateCartBadge() {
-        if (userId != -1) {
-            int cartCount = dbHelper.getCartItemCount(userId);
-            
-            BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
-            if (cartCount > 0) {
-                badge.setVisible(true);
-                badge.setNumber(cartCount);
-                badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorRed));
-            } else {
-                badge.setVisible(false);
-            }
+        if (userId != null && !userId.isEmpty()) {
+            // TODO: Migrate to CartRepository
+            // int cartCount = dbHelper.getCartItemCount(userId);
+            com.example.ecommerceapp.repository.CartRepository.getInstance().getCartItemCount(userId, cartCount -> {
+                BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
+                if (cartCount > 0) {
+                    badge.setVisible(true);
+                    badge.setNumber(cartCount);
+                    badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorRed));
+                } else {
+                    badge.setVisible(false);
+                }
+            });
         }
     }
 
@@ -193,10 +201,16 @@ public class ProfileActivity extends AppCompatActivity {
             }
             
             // Update wishlist count
-            int wishlistCount = dbHelper.getWishlistCount(userId);
-            if (tvWishlistCount != null) {
-                tvWishlistCount.setText(String.valueOf(wishlistCount));
-            }
+            // TODO: Migrate to WishlistRepository
+            // int wishlistCount = dbHelper.getWishlistCount(userId);
+            com.example.ecommerceapp.repository.WishlistRepository.getInstance().getWishlistCount(userId, new com.example.ecommerceapp.repository.WishlistRepository.OnCountCallback() {
+                @Override
+                public void onSuccess(int wishlistCount) {
+                    if (tvWishlistCount != null) {
+                        tvWishlistCount.setText(String.valueOf(wishlistCount));
+                    }
+                }
+            });
             
             // Load order statistics
             loadOrderStats();
@@ -204,7 +218,9 @@ public class ProfileActivity extends AppCompatActivity {
     }
     
     private void loadOrderStats() {
-        java.util.List<com.example.ecommerceapp.models.Order> allOrders = dbHelper.getOrderHistory(userId);
+        // TODO: Migrate to OrderRepository
+        // java.util.List<com.example.ecommerceapp.models.Order> allOrders = dbHelper.getOrderHistory(userId);
+        java.util.List<com.example.ecommerceapp.models.Order> allOrders = new java.util.ArrayList<>(); // Temporary
         
         int pendingCount = 0;
         int shippingCount = 0;
@@ -359,7 +375,8 @@ public class ProfileActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         // Reload user info when returning to this activity
-        currentUser = dbHelper.getUserById(userId);
+        // TODO: Migrate to UserRepository
+        // currentUser = dbHelper.getUserById(userId);
         loadUserInfo();
         // Update cart badge
         updateCartBadge();

@@ -12,8 +12,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.R;
-import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.CartItem;
+import com.example.ecommerceapp.repository.CartRepository;
 import java.text.NumberFormat;
 import java.util.List;
 import java.util.Locale;
@@ -21,17 +21,19 @@ import java.util.Locale;
 public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder> {
     private Context context;
     private List<CartItem> cartItems;
-    private DatabaseHelper dbHelper;
+    private CartRepository cartRepository;
     private OnCartUpdateListener listener;
+    private String userId;
 
     public interface OnCartUpdateListener {
         void onCartUpdated();
         void onSelectionChanged();
     }
 
-    public CartAdapter(Context context, DatabaseHelper dbHelper, OnCartUpdateListener listener) {
+    public CartAdapter(Context context, String userId, OnCartUpdateListener listener) {
         this.context = context;
-        this.dbHelper = dbHelper;
+        this.userId = userId;
+        this.cartRepository = CartRepository.getInstance();
         this.listener = listener;
     }
 
@@ -143,15 +145,33 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
             btnMinus.setOnClickListener(v -> {
                 int newQty = item.getQuantity() - 1;
                 if (newQty > 0) {
-                    dbHelper.updateCartItemQuantity(item.getId(), newQty);
-                    listener.onCartUpdated();
+                    cartRepository.updateCartItemQuantity(userId, item.getProductId(), newQty, new CartRepository.OnCartCallback() {
+                        @Override
+                        public void onSuccess() {
+                            listener.onCartUpdated();
+                        }
+                        
+                        @Override
+                        public void onFailure(Exception e) {
+                            // Ignore error, will refresh on next load
+                        }
+                    });
                 }
             });
 
             btnPlus.setOnClickListener(v -> {
                 int newQty = item.getQuantity() + 1;
-                dbHelper.updateCartItemQuantity(item.getId(), newQty);
-                listener.onCartUpdated();
+                cartRepository.updateCartItemQuantity(userId, item.getProductId(), newQty, new CartRepository.OnCartCallback() {
+                    @Override
+                    public void onSuccess() {
+                        listener.onCartUpdated();
+                    }
+                    
+                    @Override
+                    public void onFailure(Exception e) {
+                        // Ignore error, will refresh on next load
+                    }
+                });
             });
 
             btnRemove.setOnClickListener(v -> {
@@ -159,8 +179,17 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
                         .setTitle("Xóa sản phẩm")
                         .setMessage("Bạn có chắc muốn xóa sản phẩm này?")
                         .setPositiveButton("Xóa", (dialog, which) -> {
-                            dbHelper.removeFromCart(item.getId());
-                            listener.onCartUpdated();
+                            cartRepository.removeFromCart(userId, item.getProductId(), new CartRepository.OnCartCallback() {
+                                @Override
+                                public void onSuccess() {
+                                    listener.onCartUpdated();
+                                }
+                                
+                                @Override
+                                public void onFailure(Exception e) {
+                                    // Ignore error, will refresh on next load
+                                }
+                            });
                         })
                         .setNegativeButton("Hủy", null)
                         .show();

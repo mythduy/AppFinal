@@ -1,5 +1,9 @@
 package com.example.ecommerceapp;
 
+// TODO: DEPRECATED - This activity is no longer used.
+// OTP verification is replaced by Firebase Auth email link.
+// See ForgotPasswordActivity which uses UserRepository.sendPasswordResetEmail()
+
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.CountDownTimer;

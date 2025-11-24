@@ -41,7 +41,7 @@ public class EditProfileActivity extends AppCompatActivity {
     private com.google.android.material.button.MaterialButton btnSave;
     private com.google.android.material.appbar.MaterialToolbar toolbar;
     private DatabaseHelper dbHelper;
-    private int userId;
+    private String userId;
     private String avatarUrl;
 
     // Activity Result Launchers
@@ -53,8 +53,11 @@ public class EditProfileActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_edit_profile);
 
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        // Get Firebase user ID
+        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if (firebaseUser != null) {
+            userId = firebaseUser.getUid();
+        }
 
         dbHelper = new DatabaseHelper(this);
 
@@ -208,7 +211,8 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void loadUserInfo() {
-        User user = dbHelper.getUserById(userId);
+        // TODO: Migrate to UserRepository
+        User user = null; // dbHelper.getUserById(userId);
         if (user != null) {
             etFullName.setText(user.getFullName());
             etBio.setText(user.getBio());
@@ -266,7 +270,8 @@ public class EditProfileActivity extends AppCompatActivity {
         }
 
         User user = new User();
-        user.setId(userId);
+        // TODO: Migrate - userId is now String
+        // user.setId(userId);
         user.setFullName(fullName);
         user.setBio(bio);
         user.setGender(gender);

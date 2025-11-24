@@ -9,8 +9,8 @@ import android.view.animation.AnimationUtils;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
-import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.User;
+import com.example.ecommerceapp.repository.UserRepository;
 import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -24,14 +24,14 @@ public class RegisterActivity extends AppCompatActivity {
     private MaterialButton btnRegister;
     private TextView tvLogin;
     private MaterialCheckBox cbTerms;
-    private DatabaseHelper dbHelper;
+    private UserRepository userRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_register);
 
-        dbHelper = new DatabaseHelper(this);
+        userRepository = UserRepository.getInstance();
 
         // Initialize Material Components
         etUsername = findViewById(R.id.etUsername);
@@ -157,25 +157,47 @@ public class RegisterActivity extends AppCompatActivity {
         btnRegister.setEnabled(false);
         btnRegister.setText("Đang đăng ký...");
 
-        // Perform registration
-        User user = new User(0, username, email, password, fullName, phone, "");
-        long result = dbHelper.registerUser(user);
-
-        if (result != -1) {
-            Toast.makeText(this, "✅ Đăng ký thành công! Vui lòng đăng nhập", Toast.LENGTH_LONG).show();
-            
-            // Smooth transition back to login
-            finish();
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-        } else {
-            btnRegister.setEnabled(true);
-            btnRegister.setText("Sign Up");
-            Toast.makeText(this, "❌ Đăng ký thất bại. Tên đăng nhập hoặc email đã tồn tại",
-                    Toast.LENGTH_LONG).show();
-            
-            // Shake animation for error
-            Animation shake = AnimationUtils.loadAnimation(this, android.R.anim.fade_in);
-            btnRegister.startAnimation(shake);
-        }
+        // Register with Firebase Authentication
+        userRepository.registerUser(email, password)
+            .addOnSuccessListener(authResult -> {
+                String userId = authResult.getUser().getUid();
+                
+                // Create user profile in Firestore
+                userRepository.createUserProfile(userId, username, email, fullName, phone)
+                    .addOnSuccessListener(aVoid -> {
+                        Toast.makeText(RegisterActivity.this, "✅ Đăng ký thành công! Vui lòng đăng nhập", Toast.LENGTH_LONG).show();
+                        
+                        // Smooth transition back to login
+                        finish();
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                    })
+                    .addOnFailureListener(e -> {
+                        btnRegister.setEnabled(true);
+                        btnRegister.setText("Sign Up");
+                        Toast.makeText(RegisterActivity.this, "❌ Lỗi tạo profile: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        
+                        Animation shake = AnimationUtils.loadAnimation(RegisterActivity.this, android.R.anim.fade_in);
+                        btnRegister.startAnimation(shake);
+                    });
+            })
+            .addOnFailureListener(e -> {
+                btnRegister.setEnabled(true);
+                btnRegister.setText("Sign Up");
+                
+                String errorMessage = "❌ Đăng ký thất bại";
+                if (e.getMessage() != null) {
+                    if (e.getMessage().contains("email address is already in use")) {
+                        errorMessage = "❌ Email đã được sử dụng";
+                    } else if (e.getMessage().contains("weak password")) {
+                        errorMessage = "❌ Mật khẩu quá yếu";
+                    } else if (e.getMessage().contains("badly formatted")) {
+                        errorMessage = "❌ Email không hợp lệ";
+                    }
+                }
+                Toast.makeText(RegisterActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+                
+                Animation shake = AnimationUtils.loadAnimation(RegisterActivity.this, android.R.anim.fade_in);
+                btnRegister.startAnimation(shake);
+            });
     }
 }

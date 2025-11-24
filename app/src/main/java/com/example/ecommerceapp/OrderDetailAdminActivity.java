@@ -19,6 +19,8 @@ import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Order;
 import com.example.ecommerceapp.models.OrderItem;
 import com.example.ecommerceapp.models.User;
+import com.example.ecommerceapp.repository.OrderRepository;
+import com.example.ecommerceapp.repository.UserRepository;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import java.text.NumberFormat;
@@ -39,7 +41,9 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
     private TextView tvTimelinePending, tvTimelineConfirmed, tvTimelineShipping, tvTimelineCompleted;
     
     private DatabaseHelper dbHelper;
-    private int orderId;
+    private OrderRepository orderRepository;
+    private UserRepository userRepository;
+    private String orderId;
     private Order order;
 
     @Override
@@ -47,14 +51,16 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_order_detail_admin);
 
-        orderId = getIntent().getIntExtra("order_id", -1);
-        if (orderId == -1) {
+        orderId = getIntent().getStringExtra("order_id");
+        if (orderId == null || orderId.isEmpty()) {
             Toast.makeText(this, "Lỗi: Không tìm thấy đơn hàng", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
 
         dbHelper = new DatabaseHelper(this);
+        orderRepository = OrderRepository.getInstance();
+        userRepository = UserRepository.getInstance();
         
         initViews();
         setupToolbar();
@@ -118,69 +124,109 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
     }
 
     private void loadOrderDetails() {
-        order = dbHelper.getOrderById(orderId);
-        if (order == null) {
-            Toast.makeText(this, "Không tìm thấy đơn hàng", Toast.LENGTH_SHORT).show();
-            finish();
-            return;
-        }
+        orderRepository.getOrderById(orderId, new OrderRepository.OnOrderCallback() {
+            @Override
+            public void onSuccess(Order loadedOrder) {
+                order = loadedOrder;
+                if (order == null) {
+                    Toast.makeText(OrderDetailAdminActivity.this, "Không tìm thấy đơn hàng", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
+                }
 
-        // Order info
-        tvOrderId.setText("#" + order.getId());
-        tvOrderDate.setText(order.getOrderDate());
-        tvStatus.setText(order.getStatusDisplay());
-        tvStatus.setTextColor(order.getStatusColor());
-        
-        // Customer info
-        User customer = dbHelper.getUserById(order.getUserId());
-        if (customer != null) {
-            tvCustomerName.setText(customer.getFullName());
-            tvCustomerPhone.setText(customer.getPhone());
+                // Order info
+                tvOrderId.setText("#" + order.getId());
+                tvOrderDate.setText(order.getOrderDate());
+                tvStatus.setText(order.getStatusDisplay());
+                tvStatus.setTextColor(order.getStatusColor());
+                
+                // Load customer info
+                loadCustomerInfo();
+                
+                tvCustomerAddress.setText(order.getShippingAddress());
+                
+                // Payment
+                NumberFormat formatter = NumberFormat.getCurrencyInstance(new Locale("vi", "VN"));
+                tvTotalAmount.setText(formatter.format(order.getTotalAmount()));
+                tvPaymentMethod.setText(order.getPaymentMethod());
+                
+                // Shipper info
+                if (order.getShipperName() != null && !order.getShipperName().isEmpty()) {
+                    cardShipperInfo.setVisibility(View.VISIBLE);
+                    String shipperInfo = order.getShipperName() + " - " + order.getShipperPhone();
+                    tvShipperInfo.setText(shipperInfo);
+                    tvTrackingCode.setText("Mã vận đơn: " + order.getTrackingCode());
+                } else {
+                    cardShipperInfo.setVisibility(View.GONE);
+                }
+                
+                // Admin notes
+                if (order.getAdminNotes() != null && !order.getAdminNotes().isEmpty()) {
+                    cardAdminNotes.setVisibility(View.VISIBLE);
+                    tvAdminNotes.setText(order.getAdminNotes());
+                } else {
+                    cardAdminNotes.setVisibility(View.GONE);
+                }
+                
+                // Cancelled reason
+                if (Order.STATUS_CANCELLED.equals(order.getStatus())) {
+                    cardCancelledReason.setVisibility(View.VISIBLE);
+                    tvCancelledReason.setText(order.getCancelledReason());
+                } else {
+                    cardCancelledReason.setVisibility(View.GONE);
+                }
+                
+                // Load order items
+                loadOrderItems();
+                
+                // Timeline
+                updateTimeline();
+                
+                // Action buttons
+                updateActionButtons();
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(OrderDetailAdminActivity.this, "Lỗi khi tải đơn hàng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                finish();
+            }
+        });
+    }
+    
+    private void loadCustomerInfo() {
+        if (order != null && order.getUserId() != null) {
+            userRepository.getUserById(order.getUserId(), new UserRepository.OnUserCallback() {
+                @Override
+                public void onSuccess(User customer) {
+                    if (customer != null) {
+                        tvCustomerName.setText(customer.getFullName());
+                        tvCustomerPhone.setText(customer.getPhone());
+                    }
+                }
+
+                @Override
+                public void onFailure(Exception e) {
+                    // Silently fail for customer info
+                }
+            });
         }
-        tvCustomerAddress.setText(order.getShippingAddress());
-        
-        // Payment
-        NumberFormat formatter = NumberFormat.getCurrencyInstance(new Locale("vi", "VN"));
-        tvTotalAmount.setText(formatter.format(order.getTotalAmount()));
-        tvPaymentMethod.setText(order.getPaymentMethod());
-        
-        // Shipper info
-        if (order.getShipperName() != null && !order.getShipperName().isEmpty()) {
-            cardShipperInfo.setVisibility(View.VISIBLE);
-            String shipperInfo = order.getShipperName() + " - " + order.getShipperPhone();
-            tvShipperInfo.setText(shipperInfo);
-            tvTrackingCode.setText("Mã vận đơn: " + order.getTrackingCode());
-        } else {
-            cardShipperInfo.setVisibility(View.GONE);
-        }
-        
-        // Admin notes
-        if (order.getAdminNotes() != null && !order.getAdminNotes().isEmpty()) {
-            cardAdminNotes.setVisibility(View.VISIBLE);
-            tvAdminNotes.setText(order.getAdminNotes());
-        } else {
-            cardAdminNotes.setVisibility(View.GONE);
-        }
-        
-        // Cancelled reason
-        if (Order.STATUS_CANCELLED.equals(order.getStatus())) {
-            cardCancelledReason.setVisibility(View.VISIBLE);
-            tvCancelledReason.setText(order.getCancelledReason());
-        } else {
-            cardCancelledReason.setVisibility(View.GONE);
-        }
-        
-        // Order items
-        List<OrderItem> items = dbHelper.getOrderItems(orderId);
-        OrderItemAdapter adapter = new OrderItemAdapter(this, items);
-        rvOrderItems.setLayoutManager(new LinearLayoutManager(this));
-        rvOrderItems.setAdapter(adapter);
-        
-        // Timeline
-        updateTimeline();
-        
-        // Action buttons
-        updateActionButtons();
+    }
+    
+    private void loadOrderItems() {
+        orderRepository.getOrderItems(orderId, new OrderRepository.OnOrderItemsCallback() {
+            @Override
+            public void onSuccess(List<OrderItem> items) {
+                OrderItemAdapter adapter = new OrderItemAdapter(OrderDetailAdminActivity.this, items);
+                rvOrderItems.setLayoutManager(new LinearLayoutManager(OrderDetailAdminActivity.this));
+                rvOrderItems.setAdapter(adapter);
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(OrderDetailAdminActivity.this, "Lỗi khi tải sản phẩm: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void updateTimeline() {
@@ -257,13 +303,19 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
             .setTitle("Xác nhận đơn hàng")
             .setMessage("Xác nhận đơn hàng #" + orderId + "?")
             .setPositiveButton("Xác nhận", (dialog, which) -> {
-                boolean success = dbHelper.updateOrderStatus(orderId, Order.STATUS_CONFIRMED);
-                if (success) {
-                    Toast.makeText(this, "✅ Đã xác nhận đơn hàng", Toast.LENGTH_SHORT).show();
-                    loadOrderDetails();
-                } else {
-                    Toast.makeText(this, "❌ Lỗi khi xác nhận", Toast.LENGTH_SHORT).show();
-                }
+                // TODO: Add updateOrderStatus method to OrderRepository
+                Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+                // orderRepository.updateOrderStatus(orderId, Order.STATUS_CONFIRMED, new OrderRepository.OnStatusUpdateCallback() {
+                //     @Override
+                //     public void onSuccess() {
+                //         Toast.makeText(OrderDetailAdminActivity.this, "✅ Đã xác nhận đơn hàng", Toast.LENGTH_SHORT).show();
+                //         loadOrderDetails();
+                //     }
+                //     @Override
+                //     public void onFailure(Exception e) {
+                //         Toast.makeText(OrderDetailAdminActivity.this, "❌ Lỗi khi xác nhận: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                //     }
+                // });
             })
             .setNegativeButton("Hủy", null)
             .show();
@@ -300,16 +352,19 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
                     return;
                 }
                 
-                boolean success = dbHelper.updateOrderShippingInfo(orderId, shipperName, shipperPhone, trackingCode);
-                if (success) {
-                    // Update status to shipping
-                    dbHelper.updateOrderStatus(orderId, Order.STATUS_SHIPPING);
-                    Toast.makeText(this, "✅ Đã cập nhật thông tin giao hàng", Toast.LENGTH_SHORT).show();
-                    loadOrderDetails();
-                    dialog.dismiss();
-                } else {
-                    Toast.makeText(this, "❌ Lỗi khi cập nhật", Toast.LENGTH_SHORT).show();
-                }
+                // TODO: Migrate to OrderRepository
+                Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                // boolean success = dbHelper.updateOrderShippingInfo(orderId, shipperName, shipperPhone, trackingCode);
+                // if (success) {
+                //     // Update status to shipping
+                //     dbHelper.updateOrderStatus(orderId, Order.STATUS_SHIPPING);
+                //     Toast.makeText(this, "✅ Đã cập nhật thông tin giao hàng", Toast.LENGTH_SHORT).show();
+                //     loadOrderDetails();
+                //     dialog.dismiss();
+                // } else {
+                //     Toast.makeText(this, "❌ Lỗi khi cập nhật", Toast.LENGTH_SHORT).show();
+                // }
             });
         });
         
@@ -321,13 +376,19 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
             .setTitle("Hoàn thành đơn hàng")
             .setMessage("Xác nhận đơn hàng #" + orderId + " đã được giao thành công?")
             .setPositiveButton("Hoàn thành", (dialog, which) -> {
-                boolean success = dbHelper.updateOrderStatus(orderId, Order.STATUS_COMPLETED);
-                if (success) {
-                    Toast.makeText(this, "✅ Đơn hàng đã hoàn thành", Toast.LENGTH_SHORT).show();
-                    loadOrderDetails();
-                } else {
-                    Toast.makeText(this, "❌ Lỗi khi cập nhật", Toast.LENGTH_SHORT).show();
-                }
+                // TODO: Add updateOrderStatus method to OrderRepository
+                Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+                // orderRepository.updateOrderStatus(orderId, Order.STATUS_COMPLETED, new OrderRepository.OnStatusUpdateCallback() {
+                //     @Override
+                //     public void onSuccess() {
+                //         Toast.makeText(OrderDetailAdminActivity.this, "✅ Đơn hàng đã hoàn thành", Toast.LENGTH_SHORT).show();
+                //         loadOrderDetails();
+                //     }
+                //     @Override
+                //     public void onFailure(Exception e) {
+                //         Toast.makeText(OrderDetailAdminActivity.this, "❌ Lỗi khi cập nhật: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                //     }
+                // });
             })
             .setNegativeButton("Hủy", null)
             .show();
@@ -370,13 +431,18 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
     }
 
     private void cancelOrderWithReason(String reason) {
-        boolean success = dbHelper.cancelOrder(orderId, reason);
-        if (success) {
-            Toast.makeText(this, "✅ Đã hủy đơn hàng", Toast.LENGTH_SHORT).show();
-            loadOrderDetails();
-        } else {
-            Toast.makeText(this, "❌ Lỗi khi hủy đơn", Toast.LENGTH_SHORT).show();
-        }
+        orderRepository.cancelOrderWithCallback(orderId, reason, new OrderRepository.OnCancelCallback() {
+            @Override
+            public void onSuccess() {
+                Toast.makeText(OrderDetailAdminActivity.this, "✅ Đã hủy đơn hàng", Toast.LENGTH_SHORT).show();
+                loadOrderDetails();
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(OrderDetailAdminActivity.this, "❌ Lỗi khi hủy đơn: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void showAddNotesDialog() {
@@ -392,22 +458,43 @@ public class OrderDetailAdminActivity extends AppCompatActivity {
             .setView(et)
             .setPositiveButton("Lưu", (dialog, which) -> {
                 String notes = et.getText().toString().trim();
-                boolean success = dbHelper.updateAdminNotes(orderId, notes);
-                if (success) {
-                    Toast.makeText(this, "✅ Đã lưu ghi chú", Toast.LENGTH_SHORT).show();
-                    loadOrderDetails();
-                }
+                // TODO: Add updateAdminNotes method to OrderRepository
+                Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+                // orderRepository.updateAdminNotes(orderId, notes, new OrderRepository.OnNoteUpdateCallback() {
+                //     @Override
+                //     public void onSuccess() {
+                //         Toast.makeText(OrderDetailAdminActivity.this, "✅ Đã lưu ghi chú", Toast.LENGTH_SHORT).show();
+                //         loadOrderDetails();
+                //     }
+                //     @Override
+                //     public void onFailure(Exception e) {
+                //         Toast.makeText(OrderDetailAdminActivity.this, "❌ Lỗi: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                //     }
+                // });
             })
             .setNegativeButton("Hủy", null)
             .show();
     }
 
     private void callCustomer() {
-        User customer = dbHelper.getUserById(order.getUserId());
-        if (customer != null && customer.getPhone() != null) {
-            Intent intent = new Intent(Intent.ACTION_DIAL);
-            intent.setData(Uri.parse("tel:" + customer.getPhone()));
-            startActivity(intent);
+        if (order != null && order.getUserId() != null) {
+            userRepository.getUserById(order.getUserId(), new UserRepository.OnUserCallback() {
+                @Override
+                public void onSuccess(User customer) {
+                    if (customer != null && customer.getPhone() != null) {
+                        Intent intent = new Intent(Intent.ACTION_DIAL);
+                        intent.setData(Uri.parse("tel:" + customer.getPhone()));
+                        startActivity(intent);
+                    } else {
+                        Toast.makeText(OrderDetailAdminActivity.this, "Không có số điện thoại", Toast.LENGTH_SHORT).show();
+                    }
+                }
+
+                @Override
+                public void onFailure(Exception e) {
+                    Toast.makeText(OrderDetailAdminActivity.this, "Lỗi khi tải thông tin khách hàng", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
     }
     

@@ -53,7 +53,7 @@ public class CheckoutActivity extends AppCompatActivity {
     private CheckoutProductAdapter productAdapter;
     
     private DatabaseHelper dbHelper;
-    private int userId;
+    private String userId;
     private ArrayList<Integer> selectedCartIds;
     private ShippingAddress selectedAddress;
     private double shippingFee = 15000; // 15k phí ship
@@ -63,8 +63,11 @@ public class CheckoutActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_checkout);
 
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        // Get Firebase user ID
+        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if (firebaseUser != null) {
+            userId = firebaseUser.getUid();
+        }
 
         // Nhận danh sách cart items đã chọn
         selectedCartIds = getIntent().getIntegerArrayListExtra("selected_cart_ids");
@@ -136,7 +139,8 @@ public class CheckoutActivity extends AppCompatActivity {
 
 
     private void loadDefaultShippingAddress() {
-        selectedAddress = dbHelper.getDefaultShippingAddress(userId);
+        // TODO: Migrate to Firebase
+        selectedAddress = null; // dbHelper.getDefaultShippingAddress(userId);
         if (selectedAddress != null) {
             // Reset text color to default
             tvDefaultAddress.setTextColor(getResources().getColor(R.color.colorTextSecondary));
@@ -161,7 +165,8 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void showAddressSelectionDialog() {
-        List<ShippingAddress> addresses = dbHelper.getShippingAddresses(userId);
+        // TODO: Migrate to Firebase
+        List<ShippingAddress> addresses = new ArrayList<>(); // dbHelper.getShippingAddresses(userId);
         
         if (addresses.isEmpty()) {
             new MaterialAlertDialogBuilder(this)
@@ -253,7 +258,8 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void calculateTotal() {
-        List<CartItem> allCartItems = dbHelper.getCartItems(userId);
+        // TODO: Migrate to CartRepository
+        List<CartItem> allCartItems = new ArrayList<>(); // dbHelper.getCartItems(userId);
         double subtotal = 0;
         
         // Chỉ tính tổng cho các sản phẩm đã chọn
@@ -298,7 +304,8 @@ public class CheckoutActivity extends AppCompatActivity {
             paymentMethod = "Cash on Delivery (COD)";
         }
 
-        List<CartItem> allCartItems = dbHelper.getCartItems(userId);
+        // TODO: Migrate to CartRepository
+        List<CartItem> allCartItems = new ArrayList<>(); // dbHelper.getCartItems(userId);
         
         // Lọc chỉ lấy các sản phẩm đã chọn
         List<CartItem> selectedCartItems = new ArrayList<>();
@@ -326,7 +333,8 @@ public class CheckoutActivity extends AppCompatActivity {
         // Get full address safely
         String fullAddress = selectedAddress != null ? selectedAddress.getFullAddress() : "";
         
-        Order order = new Order(0, userId, orderDate, totalAmount,
+        // TODO: Migrate to OrderRepository with String userId
+        Order order = new Order(0, userId, orderDate, totalAmount, // Pass String userId
                 Order.STATUS_PENDING, fullAddress, paymentMethod);
 
         long orderId = dbHelper.createOrder(order, selectedCartItems);

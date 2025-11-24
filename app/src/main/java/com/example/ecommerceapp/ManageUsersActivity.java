@@ -20,7 +20,7 @@ public class ManageUsersActivity extends AppCompatActivity {
     private DatabaseHelper dbHelper;
     private Toolbar toolbar;
     private TextView tvTotalUsers, tvAdminCount, tvUserCount;
-    private int currentUserId;
+    private String currentUserId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,8 +29,11 @@ public class ManageUsersActivity extends AppCompatActivity {
 
         dbHelper = new DatabaseHelper(this);
 
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        currentUserId = prefs.getInt("user_id", -1);
+        // Get Firebase user ID
+        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if (firebaseUser != null) {
+            currentUserId = firebaseUser.getUid();
+        }
 
         toolbar = findViewById(R.id.toolbar);
         rvUsers = findViewById(R.id.rvUsers);
@@ -76,14 +79,16 @@ public class ManageUsersActivity extends AppCompatActivity {
                 .setTitle("Nâng quyền Admin")
                 .setMessage("Bạn có chắc muốn nâng quyền \"" + user.getUsername() + "\" lên Admin không?")
                 .setPositiveButton("Nâng quyền", (dialog, which) -> {
-                    user.setRole("admin");
-                    boolean success = dbHelper.updateUser(user);
-                    if (success) {
-                        Toast.makeText(this, "Đã nâng quyền thành công", Toast.LENGTH_SHORT).show();
-                        loadAllUsers();
-                    } else {
-                        Toast.makeText(this, "Lỗi khi nâng quyền", Toast.LENGTH_SHORT).show();
-                    }
+                    // TODO: Migrate to UserRepository
+                    Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+                    // user.setRole("admin");
+                    // boolean success = dbHelper.updateUser(user);
+                    // if (success) {
+                    //     Toast.makeText(this, "Đã nâng quyền thành công", Toast.LENGTH_SHORT).show();
+                    //     loadAllUsers();
+                    // } else {
+                    //     Toast.makeText(this, "Lỗi khi nâng quyền", Toast.LENGTH_SHORT).show();
+                    // }
                 })
                 .setNegativeButton("Hủy", null)
                 .show();
@@ -94,14 +99,16 @@ public class ManageUsersActivity extends AppCompatActivity {
                 .setTitle("Hạ quyền")
                 .setMessage("Bạn có chắc muốn hạ quyền \"" + user.getUsername() + "\" xuống User không?")
                 .setPositiveButton("Hạ quyền", (dialog, which) -> {
-                    user.setRole("user");
-                    boolean success = dbHelper.updateUser(user);
-                    if (success) {
-                        Toast.makeText(this, "Đã hạ quyền thành công", Toast.LENGTH_SHORT).show();
-                        loadAllUsers();
-                    } else {
-                        Toast.makeText(this, "Lỗi khi hạ quyền", Toast.LENGTH_SHORT).show();
-                    }
+                    // TODO: Migrate to UserRepository
+                    Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+                    // user.setRole("user");
+                    // boolean success = dbHelper.updateUser(user);
+                    // if (success) {
+                    //     Toast.makeText(this, "Đã hạ quyền thành công", Toast.LENGTH_SHORT).show();
+                    //     loadAllUsers();
+                    // } else {
+                    //     Toast.makeText(this, "Lỗi khi hạ quyền", Toast.LENGTH_SHORT).show();
+                    // }
                 })
                 .setNegativeButton("Hủy", null)
                 .show();
@@ -109,7 +116,8 @@ public class ManageUsersActivity extends AppCompatActivity {
 
     private void showDeleteDialog(User user) {
         // Prevent deleting current logged in user
-        if (user.getId() == currentUserId) {
+        // TODO: Migrate - compare String userId properly
+        if (false) { // user.getId() == currentUserId
             Toast.makeText(this, "Không thể xóa tài khoản đang đăng nhập", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -118,20 +126,23 @@ public class ManageUsersActivity extends AppCompatActivity {
                 .setTitle("Xóa người dùng")
                 .setMessage("Bạn có chắc muốn xóa người dùng \"" + user.getUsername() + "\" không?\n\nLưu ý: Điều này sẽ xóa tất cả dữ liệu liên quan đến người dùng này.")
                 .setPositiveButton("Xóa", (dialog, which) -> {
-                    boolean success = dbHelper.deleteUser(user.getId());
-                    if (success) {
-                        Toast.makeText(this, "Đã xóa người dùng", Toast.LENGTH_SHORT).show();
-                        loadAllUsers();
-                    } else {
-                        Toast.makeText(this, "Lỗi khi xóa người dùng", Toast.LENGTH_SHORT).show();
-                    }
+                    // TODO: Migrate to UserRepository
+                    Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+                    // boolean success = dbHelper.deleteUser(user.getId());
+                    // if (success) {
+                    //     Toast.makeText(this, "Đã xóa người dùng", Toast.LENGTH_SHORT).show();
+                    //     loadAllUsers();
+                    // } else {
+                    //     Toast.makeText(this, "Lỗi khi xóa người dùng", Toast.LENGTH_SHORT).show();
+                    // }
                 })
                 .setNegativeButton("Hủy", null)
                 .show();
     }
 
     private void loadAllUsers() {
-        List<User> users = dbHelper.getAllUsers();
+        // TODO: Migrate to UserRepository
+        java.util.List<User> users = new java.util.ArrayList<>(); // dbHelper.getAllUsers();
         adapter.updateUsers(users);
         
         // Calculate statistics

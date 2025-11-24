@@ -57,5 +57,6 @@
         <activity android:name=".WishlistActivity" />
         <activity android:name=".ShippingAddressesActivity" />
         <activity android:name=".AddEditAddressActivity" />
+        <activity android:name=".DataMigrationActivity" android:label="Data Migration" />
     </application>
 </manifest>

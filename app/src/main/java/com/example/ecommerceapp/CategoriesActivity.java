@@ -21,7 +21,7 @@ public class CategoriesActivity extends AppCompatActivity {
     private BottomNavigationView bottomNav;
     private CategoryGridAdapter categoryAdapter;
     private DatabaseHelper dbHelper;
-    private int userId;
+    private String userId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,8 +31,10 @@ public class CategoriesActivity extends AppCompatActivity {
         dbHelper = new DatabaseHelper(this);
         
         // Get user ID
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if (firebaseUser != null) {
+            userId = firebaseUser.getUid();
+        }
 
         initViews();
         setupToolbar();
@@ -102,17 +104,18 @@ public class CategoriesActivity extends AppCompatActivity {
     }
     
     private void updateCartBadge() {
-        if (userId != -1) {
-            int cartCount = dbHelper.getCartItemCount(userId);
-            
-            BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
-            if (cartCount > 0) {
-                badge.setVisible(true);
-                badge.setNumber(cartCount);
-                badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorRed));
-            } else {
-                badge.setVisible(false);
-            }
+        if (userId != null && !userId.isEmpty()) {
+            // TODO: Migrate to CartRepository
+            com.example.ecommerceapp.repository.CartRepository.getInstance().getCartItemCount(userId, cartCount -> {
+                BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
+                if (cartCount > 0) {
+                    badge.setVisible(true);
+                    badge.setNumber(cartCount);
+                    badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorRed));
+                } else {
+                    badge.setVisible(false);
+                }
+            });
         }
     }
 

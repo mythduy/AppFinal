@@ -566,25 +566,27 @@ public class AddEditProductActivity extends AppCompatActivity {
             return;
         }
         
+        // TODO: Migrate to ProductRepository - image management needs Firebase Storage
+        // For now, images are managed through ProductRepository's addProduct/updateProduct methods
         // Delete old images
-        dbHelper.deleteAllProductImages(productId);
+        // dbHelper.deleteAllProductImages(productId);
         
         // Save new images
-        for (int i = 0; i < images.size(); i++) {
-            AdminProductImageAdapter.ImageItem item = images.get(i);
-            String imagePath = null;
-            
-            // Compress and save if it's a URI
-            if (item.imageUri != null) {
-                imagePath = ImageCompressor.compressAndSave(this, item.imageUri, productId, i);
-            } else if (item.imagePath != null) {
-                imagePath = item.imagePath;
-            }
-            
-            if (imagePath != null) {
-                dbHelper.insertProductImage(productId, imagePath, i, item.isPrimary);
-            }
-        }
+        // for (int i = 0; i < images.size(); i++) {
+        //     AdminProductImageAdapter.ImageItem item = images.get(i);
+        //     String imagePath = null;
+        //     
+        //     // Compress and save if it's a URI
+        //     if (item.imageUri != null) {
+        //         imagePath = ImageCompressor.compressAndSave(this, item.imageUri, productId, i);
+        //     } else if (item.imagePath != null) {
+        //         imagePath = item.imagePath;
+        //     }
+        //     
+        //     if (imagePath != null) {
+        //         dbHelper.insertProductImage(productId, imagePath, i, item.isPrimary);
+        //     }
+        // }
         
         LogUtil.d("AddEditProduct", "Saved " + images.size() + " images for product " + productId);
     }

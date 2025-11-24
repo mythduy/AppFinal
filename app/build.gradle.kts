@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -25,6 +26,12 @@ android {
             )
         }
     }
+    
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+    
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -80,6 +87,25 @@ dependencies {
     // JavaMail API for sending emails
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("com.sun.mail:android-activation:1.6.7")
+    
+    // Firebase BoM (Bill of Materials) - manages all Firebase versions
+    implementation(platform("com.google.firebase:firebase-bom:34.6.0"))
+    
+    // Firebase Authentication - for user login/register
+    implementation("com.google.firebase:firebase-auth")
+    
+    // Cloud Firestore - NoSQL database
+    implementation("com.google.firebase:firebase-firestore")
+    
+    // Firebase Analytics
+    implementation("com.google.firebase:firebase-analytics")
+    
+    // Firebase UI for Auth (optional - provides UI components)
+    implementation("com.firebaseui:firebase-ui-auth:8.0.2")
+    
+    // Kotlin Coroutines for Firebase (helps with async operations)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
     
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)

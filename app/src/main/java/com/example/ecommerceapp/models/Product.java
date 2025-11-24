@@ -5,6 +5,7 @@ import java.util.List;
 
 public class Product {
     private int id;
+    private String documentId; // Firestore document ID
     private String name;
     private String description;
     private double price;
@@ -51,6 +52,17 @@ public class Product {
         if (this.sku == null || this.sku.isEmpty()) {
             this.sku = "PRD-" + String.format("%04d", id);
         }
+    }
+    
+    public String getDocumentId() { return documentId; }
+    public void setDocumentId(String documentId) { this.documentId = documentId; }
+    
+    /**
+     * Get product ID as String (prefer documentId from Firestore)
+     * Use this method for all Firebase operations
+     */
+    public String getProductId() {
+        return documentId != null ? documentId : String.valueOf(id);
     }
 
     public String getName() { return name; }

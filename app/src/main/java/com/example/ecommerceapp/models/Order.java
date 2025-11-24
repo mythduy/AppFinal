@@ -9,7 +9,7 @@ public class Order {
     public static final String STATUS_CANCELLED = "cancelled";    // Đã hủy
     
     private int id;
-    private int userId;
+    private String userId;  // Changed to String for Firebase UID compatibility
     private String orderDate;
     private double totalAmount;
     private String status;
@@ -29,7 +29,7 @@ public class Order {
 
     public Order() {}
 
-    public Order(int id, int userId, String orderDate, double totalAmount,
+    public Order(int id, String userId, String orderDate, double totalAmount,
                  String status, String shippingAddress, String paymentMethod) {
         this.id = id;
         this.userId = userId;
@@ -44,8 +44,8 @@ public class Order {
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
 
-    public int getUserId() { return userId; }
-    public void setUserId(int userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getOrderDate() { return orderDate; }
     public void setOrderDate(String orderDate) { this.orderDate = orderDate; }

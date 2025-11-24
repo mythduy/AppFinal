@@ -10,11 +10,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.cardview.widget.CardView;
-import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.User;
+import com.example.ecommerceapp.repository.UserRepository;
 import com.example.ecommerceapp.utils.AppConstants;
 import com.example.ecommerceapp.utils.LogUtil;
 import com.google.android.material.button.MaterialButton;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.textfield.TextInputEditText;
@@ -26,14 +27,14 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialCheckBox cbRememberMe;
     private MaterialCardView btnGoogleLogin, btnFacebookLogin;
     private CardView loginCard;
-    private DatabaseHelper dbHelper;
+    private UserRepository userRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_login);
 
-        dbHelper = new DatabaseHelper(this);
+        userRepository = UserRepository.getInstance();
 
         // Initialize Material Components
         etUsername = findViewById(R.id.etUsername);
@@ -99,117 +100,90 @@ public class LoginActivity extends AppCompatActivity {
 
         LogUtil.d(AppConstants.TAG_LOGIN, "Attempting login with: " + usernameOrEmail);
         
-        User user = dbHelper.loginUser(usernameOrEmail, password);
-        
-        LogUtil.d(AppConstants.TAG_LOGIN, "Login result: " + (user != null ? "SUCCESS - User: " + user.getUsername() : "FAILED"));
-
-        if (user != null) {
-            // Save user session with remember me option
-            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            SharedPreferences.Editor editor = prefs.edit();
-            editor.putInt("user_id", user.getId());
-            editor.putString("username", user.getUsername());
-            editor.putString("user_role", user.getRole());
-            editor.putBoolean("remember_me", cbRememberMe.isChecked());
-            editor.apply();
-
-            Toast.makeText(this, "Đăng nhập thành công! 🎉", Toast.LENGTH_SHORT).show();
-            
-            // Navigate to MainActivity with smooth transition
-            Intent intent = new Intent(LoginActivity.this, MainActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-            finish();
+        // Check if input is email or username
+        if (usernameOrEmail.contains("@")) {
+            // Login with email
+            userRepository.loginUser(usernameOrEmail, password)
+                .addOnSuccessListener(authResult -> {
+                    String userId = authResult.getUser().getUid();
+                    LogUtil.d(AppConstants.TAG_LOGIN, "Login success - UID: " + userId);
+                    
+                    // Get user profile from Firestore
+                    userRepository.getUserById(userId, new UserRepository.OnUserCallback() {
+                        @Override
+                        public void onSuccess(User user) {
+                            saveUserSession(user);
+                            Toast.makeText(LoginActivity.this, "Đăng nhập thành công! 🎉", Toast.LENGTH_SHORT).show();
+                            navigateToMainActivity();
+                        }
+                        
+                        @Override
+                        public void onFailure(Exception e) {
+                            btnLogin.setEnabled(true);
+                            btnLogin.setText("Đăng nhập");
+                            Toast.makeText(LoginActivity.this, "Lỗi tải thông tin: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                })
+                .addOnFailureListener(e -> {
+                    btnLogin.setEnabled(true);
+                    btnLogin.setText("Đăng nhập");
+                    Toast.makeText(this, "❌ Sai email hoặc mật khẩu", Toast.LENGTH_SHORT).show();
+                    LogUtil.e(AppConstants.TAG_LOGIN, "Login failed: " + e.getMessage());
+                    
+                    Animation shake = AnimationUtils.loadAnimation(this, android.R.anim.fade_in);
+                    etPassword.startAnimation(shake);
+                    etPassword.setText("");
+                });
         } else {
-            btnLogin.setEnabled(true);
-            btnLogin.setText("Đăng nhập");
-            Toast.makeText(this, "❌ Sai tên đăng nhập hoặc mật khẩu", Toast.LENGTH_SHORT).show();
-            
-            // Shake animation for error feedback
-            Animation shake = AnimationUtils.loadAnimation(this, android.R.anim.fade_in);
-            etPassword.startAnimation(shake);
-            etPassword.setText("");
+            // Login with username (backward compatible)
+            userRepository.loginWithUsername(usernameOrEmail, password, new UserRepository.OnUserCallback() {
+                @Override
+                public void onSuccess(User user) {
+                    LogUtil.d(AppConstants.TAG_LOGIN, "Login success - Username: " + user.getUsername());
+                    saveUserSession(user);
+                    Toast.makeText(LoginActivity.this, "Đăng nhập thành công! 🎉", Toast.LENGTH_SHORT).show();
+                    navigateToMainActivity();
+                }
+                
+                @Override
+                public void onFailure(Exception e) {
+                    btnLogin.setEnabled(true);
+                    btnLogin.setText("Đăng nhập");
+                    Toast.makeText(LoginActivity.this, "❌ Sai tên đăng nhập hoặc mật khẩu", Toast.LENGTH_SHORT).show();
+                    LogUtil.e(AppConstants.TAG_LOGIN, "Login failed: " + e.getMessage());
+                    
+                    Animation shake = AnimationUtils.loadAnimation(LoginActivity.this, android.R.anim.fade_in);
+                    etPassword.startAnimation(shake);
+                    etPassword.setText("");
+                }
+            });
         }
     }
 
     private void loginWithGoogle() {
-        // Demo: Tạo/đăng nhập tài khoản Google tự động
-        Toast.makeText(this, "Đang đăng nhập với Google... 🔍", Toast.LENGTH_SHORT).show();
-        
-        // Tạo tài khoản demo với Google
-        String googleUsername = "google_user_" + System.currentTimeMillis();
-        String googleEmail = googleUsername + "@gmail.com";
-        
-        // Kiểm tra nếu đã có tài khoản Google demo
-        User existingUser = dbHelper.loginUser("google_demo", "google123");
-        
-        if (existingUser == null) {
-            // Tạo tài khoản mới
-            User newUser = new User();
-            newUser.setUsername("google_demo");
-            newUser.setEmail("demo@gmail.com");
-            newUser.setPassword("google123");
-            newUser.setFullName("Google User");
-            newUser.setPhone("0900000001");
-            newUser.setAddress("Google Account");
-            newUser.setRole("user");
-            
-            long userId = dbHelper.registerUser(newUser);
-            if (userId != -1) {
-                newUser.setId((int)userId);
-                loginSuccess(newUser, "Google");
-            } else {
-                Toast.makeText(this, "Lỗi đăng nhập Google", Toast.LENGTH_SHORT).show();
-            }
-        } else {
-            loginSuccess(existingUser, "Google");
-        }
+        Toast.makeText(this, "Google Sign-In chưa được cấu hình 🔍", Toast.LENGTH_SHORT).show();
     }
 
     private void loginWithFacebook() {
-        // Demo: Tạo/đăng nhập tài khoản Facebook tự động
-        Toast.makeText(this, "Đang đăng nhập với Facebook... 👤", Toast.LENGTH_SHORT).show();
-        
-        // Kiểm tra nếu đã có tài khoản Facebook demo
-        User existingUser = dbHelper.loginUser("facebook_demo", "facebook123");
-        
-        if (existingUser == null) {
-            // Tạo tài khoản mới
-            User newUser = new User();
-            newUser.setUsername("facebook_demo");
-            newUser.setEmail("demo@facebook.com");
-            newUser.setPassword("facebook123");
-            newUser.setFullName("Facebook User");
-            newUser.setPhone("0900000002");
-            newUser.setAddress("Facebook Account");
-            newUser.setRole("user");
-            
-            long userId = dbHelper.registerUser(newUser);
-            if (userId != -1) {
-                newUser.setId((int)userId);
-                loginSuccess(newUser, "Facebook");
-            } else {
-                Toast.makeText(this, "Lỗi đăng nhập Facebook", Toast.LENGTH_SHORT).show();
-            }
-        } else {
-            loginSuccess(existingUser, "Facebook");
-        }
+        Toast.makeText(this, "Facebook Login chưa được cấu hình 👤", Toast.LENGTH_SHORT).show();
     }
-
-    private void loginSuccess(User user, String provider) {
-        // Save user session
+    
+    private void saveUserSession(User user) {
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
         SharedPreferences.Editor editor = prefs.edit();
-        editor.putInt("user_id", user.getId());
+        // Save Firebase UID
+        FirebaseUser firebaseUser = userRepository.getCurrentFirebaseUser();
+        if (firebaseUser != null) {
+            editor.putString("user_id", firebaseUser.getUid());
+        }
         editor.putString("username", user.getUsername());
         editor.putString("user_role", user.getRole());
-        editor.putBoolean("remember_me", true);
+        editor.putBoolean("remember_me", cbRememberMe.isChecked());
         editor.apply();
-
-        Toast.makeText(this, "Đăng nhập " + provider + " thành công! 🎉", Toast.LENGTH_SHORT).show();
-        
-        // Navigate to MainActivity
+    }
+    
+    private void navigateToMainActivity() {
         Intent intent = new Intent(LoginActivity.this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);

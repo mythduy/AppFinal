@@ -2,16 +2,16 @@ package com.example.ecommerceapp;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.content.SharedPreferences;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.OrderAdapter;
-import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Order;
+import com.example.ecommerceapp.repository.OrderRepository;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.tabs.TabLayout;
@@ -26,8 +26,8 @@ public class OrderHistoryActivity extends AppCompatActivity {
     private TextView tvEmptyTitle, tvEmptyMessage;
     private MaterialButton btnShopNow;
     private OrderAdapter orderAdapter;
-    private DatabaseHelper dbHelper;
-    private int userId;
+    private OrderRepository orderRepository;
+    private String userId;
     private List<Order> allOrders;
     private String currentFilter = "all";
 
@@ -36,10 +36,13 @@ public class OrderHistoryActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_order_history);
 
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        // Get Firebase user ID
+        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if (firebaseUser != null) {
+            userId = firebaseUser.getUid();
+        }
 
-        dbHelper = new DatabaseHelper(this);
+        orderRepository = OrderRepository.getInstance();
 
         initViews();
         setupToolbar();
@@ -155,7 +158,28 @@ public class OrderHistoryActivity extends AppCompatActivity {
     }
 
     private void loadOrders() {
-        allOrders = dbHelper.getOrderHistory(userId);
+        if (userId == null || userId.isEmpty()) {
+            allOrders = new ArrayList<>();
+            filterOrders(currentFilter);
+            return;
+        }
+        
+        orderRepository.getUserOrders(userId, new OrderRepository.OnOrdersCallback() {
+            @Override
+            public void onSuccess(List<Order> orders) {
+                allOrders = orders;
+                filterOrders(currentFilter);
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(OrderHistoryActivity.this, 
+                    "Lỗi tải đơn hàng: " + e.getMessage(), 
+                    Toast.LENGTH_SHORT).show();
+                allOrders = new ArrayList<>();
+                filterOrders(currentFilter);
+            }
+        });
         filterOrders(currentFilter);
     }
 

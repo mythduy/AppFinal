@@ -737,7 +737,8 @@ public class DatabaseHelper extends SQLiteOpenHelper {
                             new String[]{String.valueOf(item.getProductId())});
                 }
 
-                clearCart(order.getUserId());
+                // TODO: clearCart expects int userId from SQLite, but Order.getUserId() is now String for Firebase
+                // clearCart(order.getUserId());
                 db.setTransactionSuccessful();
             }
 
@@ -757,7 +758,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             do {
                 Order order = new Order();
                 order.setId(cursor.getInt(cursor.getColumnIndexOrThrow("id")));
-                order.setUserId(cursor.getInt(cursor.getColumnIndexOrThrow("user_id")));
+                order.setUserId(String.valueOf(cursor.getInt(cursor.getColumnIndexOrThrow("user_id"))));  // Convert int to String
                 order.setOrderDate(cursor.getString(cursor.getColumnIndexOrThrow("order_date")));
                 order.setTotalAmount(cursor.getDouble(cursor.getColumnIndexOrThrow("total_amount")));
                 order.setStatus(cursor.getString(cursor.getColumnIndexOrThrow("status")));
@@ -974,7 +975,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             do {
                 Order order = new Order();
                 order.setId(cursor.getInt(cursor.getColumnIndexOrThrow("id")));
-                order.setUserId(cursor.getInt(cursor.getColumnIndexOrThrow("user_id")));
+                order.setUserId(String.valueOf(cursor.getInt(cursor.getColumnIndexOrThrow("user_id"))));  // Convert int to String
                 order.setOrderDate(cursor.getString(cursor.getColumnIndexOrThrow("order_date")));
                 order.setTotalAmount(cursor.getDouble(cursor.getColumnIndexOrThrow("total_amount")));
                 order.setStatus(cursor.getString(cursor.getColumnIndexOrThrow("status")));
@@ -1429,7 +1430,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     private Order extractOrderFromCursor(Cursor cursor) {
         Order order = new Order();
         order.setId(cursor.getInt(cursor.getColumnIndexOrThrow("id")));
-        order.setUserId(cursor.getInt(cursor.getColumnIndexOrThrow("user_id")));
+        order.setUserId(String.valueOf(cursor.getInt(cursor.getColumnIndexOrThrow("user_id"))));  // Convert int to String
         order.setOrderDate(cursor.getString(cursor.getColumnIndexOrThrow("order_date")));
         order.setTotalAmount(cursor.getDouble(cursor.getColumnIndexOrThrow("total_amount")));
         order.setStatus(cursor.getString(cursor.getColumnIndexOrThrow("status")));

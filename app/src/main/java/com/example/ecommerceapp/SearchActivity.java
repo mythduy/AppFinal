@@ -6,13 +6,14 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.MenuItem;
 import android.widget.EditText;
+import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.ProductAdapter;
-import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
+import com.example.ecommerceapp.repository.ProductRepository;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,14 +22,14 @@ public class SearchActivity extends AppCompatActivity {
     private EditText etSearch;
     private RecyclerView rvSearchResults;
     private ProductAdapter productAdapter;
-    private DatabaseHelper dbHelper;
+    private ProductRepository productRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_search);
 
-        dbHelper = new DatabaseHelper(this);
+        productRepository = ProductRepository.getInstance();
 
         initViews();
         setupToolbar();
@@ -83,8 +84,20 @@ public class SearchActivity extends AppCompatActivity {
             return;
         }
 
-        List<Product> results = dbHelper.searchProducts(query);
-        productAdapter.updateProducts(results);
+        productRepository.searchProducts(query, new ProductRepository.OnProductsCallback() {
+            @Override
+            public void onSuccess(List<Product> results) {
+                productAdapter.updateProducts(results);
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(SearchActivity.this, 
+                    "Lỗi tìm kiếm: " + e.getMessage(), 
+                    Toast.LENGTH_SHORT).show();
+                productAdapter.updateProducts(new ArrayList<>());
+            }
+        });
     }
 
     @Override

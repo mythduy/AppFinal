@@ -15,9 +15,9 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.OrderDetailAdapter;
-import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Order;
 import com.example.ecommerceapp.models.OrderItem;
+import com.example.ecommerceapp.repository.OrderRepository;
 import com.google.android.material.button.MaterialButton;
 import java.text.NumberFormat;
 import java.util.List;
@@ -31,9 +31,9 @@ public class OrderDetailActivity extends AppCompatActivity {
     private MaterialButton btnCancelOrder;
     private androidx.cardview.widget.CardView layoutCancelledReason;
     private OrderDetailAdapter adapter;
-    private DatabaseHelper dbHelper;
-    private int orderId;
-    private int userId;
+    private OrderRepository orderRepository;
+    private String orderId;
+    private String userId;
     private Order currentOrder;
 
     @Override
@@ -41,11 +41,14 @@ public class OrderDetailActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_order_detail);
 
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        // Get Firebase user ID
+        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if (firebaseUser != null) {
+            userId = firebaseUser.getUid();
+        }
 
-        dbHelper = new DatabaseHelper(this);
-        orderId = getIntent().getIntExtra("order_id", -1);
+        orderRepository = OrderRepository.getInstance();
+        orderId = getIntent().getStringExtra("order_id");
 
         initViews();
         setupToolbar();
@@ -88,48 +91,81 @@ public class OrderDetailActivity extends AppCompatActivity {
     }
 
     private void loadOrderDetails() {
-        currentOrder = dbHelper.getOrderById(orderId);
-        if (currentOrder != null) {
-            tvOrderId.setText("Đơn hàng #" + currentOrder.getId());
-            tvOrderDate.setText(currentOrder.getOrderDate());
-            tvOrderStatus.setText(currentOrder.getStatusDisplay());
-            tvShippingAddress.setText(currentOrder.getShippingAddress());
-            tvPaymentMethod.setText(currentOrder.getPaymentMethod());
-            
-            double subtotal = currentOrder.getTotalAmount();
-            double shipping = 0; // Phí ship = 0
-            double total = subtotal + shipping;
-            
-            tvSubtotal.setText(formatPrice(subtotal));
-            tvShipping.setText(formatPrice(shipping));
-            tvTotal.setText(formatPrice(total));
-            
-            // Show/Hide cancel button based on status
-            if (btnCancelOrder != null) {
-                if (Order.STATUS_PENDING.equals(currentOrder.getStatus())) {
-                    btnCancelOrder.setVisibility(View.VISIBLE);
-                } else {
-                    btnCancelOrder.setVisibility(View.GONE);
-                }
-            }
-            
-            // Show cancelled reason if order was cancelled
-            if (Order.STATUS_CANCELLED.equals(currentOrder.getStatus()) && 
-                currentOrder.getCancelledReason() != null && 
-                !currentOrder.getCancelledReason().isEmpty()) {
-                if (layoutCancelledReason != null && tvCancelledReason != null) {
-                    layoutCancelledReason.setVisibility(View.VISIBLE);
-                    tvCancelledReason.setText(currentOrder.getCancelledReason());
-                }
-            } else {
-                if (layoutCancelledReason != null) {
-                    layoutCancelledReason.setVisibility(View.GONE);
-                }
-            }
-            
-            // Load order items
-            adapter.updateOrderItems(dbHelper.getOrderItems(orderId));
+        if (orderId == null || orderId.isEmpty()) {
+            Toast.makeText(this, "Không tìm thấy đơn hàng", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
         }
+        
+        orderRepository.getOrderById(orderId, new OrderRepository.OnOrderCallback() {
+            @Override
+            public void onSuccess(Order order) {
+                currentOrder = order;
+                tvOrderId.setText("Đơn hàng #" + currentOrder.getId());
+                tvOrderDate.setText(currentOrder.getOrderDate());
+                tvOrderStatus.setText(currentOrder.getStatusDisplay());
+                tvShippingAddress.setText(currentOrder.getShippingAddress());
+                tvPaymentMethod.setText(currentOrder.getPaymentMethod());
+                
+                double subtotal = currentOrder.getTotalAmount();
+                double shipping = 0; // Phí ship = 0
+                double total = subtotal + shipping;
+                
+                tvSubtotal.setText(formatPrice(subtotal));
+                tvShipping.setText(formatPrice(shipping));
+                tvTotal.setText(formatPrice(total));
+                
+                // Show/Hide cancel button based on status
+                if (btnCancelOrder != null) {
+                    if (Order.STATUS_PENDING.equals(currentOrder.getStatus())) {
+                        btnCancelOrder.setVisibility(View.VISIBLE);
+                    } else {
+                        btnCancelOrder.setVisibility(View.GONE);
+                    }
+                }
+                
+                // Show cancelled reason if order was cancelled
+                if (Order.STATUS_CANCELLED.equals(currentOrder.getStatus()) && 
+                    currentOrder.getCancelledReason() != null && 
+                    !currentOrder.getCancelledReason().isEmpty()) {
+                    if (layoutCancelledReason != null && tvCancelledReason != null) {
+                        layoutCancelledReason.setVisibility(View.VISIBLE);
+                        tvCancelledReason.setText(currentOrder.getCancelledReason());
+                    }
+                } else {
+                    if (layoutCancelledReason != null) {
+                        layoutCancelledReason.setVisibility(View.GONE);
+                    }
+                }
+                
+                // Load order items
+                loadOrderItems();
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(OrderDetailActivity.this, 
+                    "Lỗi tải đơn hàng: " + e.getMessage(), 
+                    Toast.LENGTH_SHORT).show();
+                finish();
+            }
+        });
+    }
+    
+    private void loadOrderItems() {
+        orderRepository.getOrderItems(orderId, new OrderRepository.OnOrderItemsCallback() {
+            @Override
+            public void onSuccess(List<OrderItem> items) {
+                adapter.updateOrderItems(items);
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(OrderDetailActivity.this, 
+                    "Lỗi tải chi tiết đơn hàng: " + e.getMessage(), 
+                    Toast.LENGTH_SHORT).show();
+            }
+        });
     }
     
     private void showCancelOrderDialog() {
@@ -176,13 +212,20 @@ public class OrderDetailActivity extends AppCompatActivity {
     }
     
     private void cancelOrder(String reason) {
-        boolean success = dbHelper.cancelOrder(orderId, reason);
-        if (success) {
-            Toast.makeText(this, "✅ Đã hủy đơn hàng", Toast.LENGTH_SHORT).show();
-            loadOrderDetails(); // Reload to show updated status
-        } else {
-            Toast.makeText(this, "❌ Lỗi khi hủy đơn hàng", Toast.LENGTH_SHORT).show();
-        }
+        orderRepository.cancelOrderWithCallback(orderId, reason, new OrderRepository.OnCancelCallback() {
+            @Override
+            public void onSuccess() {
+                Toast.makeText(OrderDetailActivity.this, "✅ Đã hủy đơn hàng", Toast.LENGTH_SHORT).show();
+                loadOrderDetails(); // Reload to show updated status
+            }
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(OrderDetailActivity.this, 
+                    "❌ Lỗi khi hủy đơn hàng: " + e.getMessage(), 
+                    Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private String formatPrice(double price) {

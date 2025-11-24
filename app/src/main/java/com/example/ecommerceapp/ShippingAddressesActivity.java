@@ -23,15 +23,18 @@ public class ShippingAddressesActivity extends AppCompatActivity {
     private android.widget.LinearLayout layoutEmpty;
     private ShippingAddressAdapter adapter;
     private DatabaseHelper dbHelper;
-    private int userId;
+    private String userId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_shipping_addresses);
 
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        // Get Firebase user ID
+        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+        if (firebaseUser != null) {
+            userId = firebaseUser.getUid();
+        }
 
         dbHelper = new DatabaseHelper(this);
 
@@ -88,7 +91,8 @@ public class ShippingAddressesActivity extends AppCompatActivity {
     }
 
     private void loadAddresses() {
-        List<ShippingAddress> addresses = dbHelper.getShippingAddresses(userId);
+        // TODO: Migrate to Firebase
+        java.util.List<ShippingAddress> addresses = new java.util.ArrayList<>(); // dbHelper.getShippingAddresses(userId);
         
         if (addresses.isEmpty()) {
             rvAddresses.setVisibility(View.GONE);
@@ -123,7 +127,8 @@ public class ShippingAddressesActivity extends AppCompatActivity {
     }
 
     private void setDefaultAddress(ShippingAddress address) {
-        boolean success = dbHelper.setDefaultAddress(userId, address.getId());
+        // TODO: Migrate to Firebase
+        boolean success = false; // dbHelper.setDefaultAddress(userId, address.getId());
         if (success) {
             Toast.makeText(this, "✅ Đã đặt làm địa chỉ mặc định", Toast.LENGTH_SHORT).show();
             loadAddresses();

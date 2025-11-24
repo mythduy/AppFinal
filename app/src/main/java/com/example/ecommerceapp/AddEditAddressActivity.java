@@ -31,7 +31,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
     private MaterialButton btnSave;
     private DatabaseHelper dbHelper;
     private ProvinceApiService apiService;
-    private int userId;
+    private String userId;
     private int addressId = -1;
     private boolean isEditMode = false;
     
@@ -48,9 +48,15 @@ public class AddEditAddressActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add_edit_address);
 
-        userId = getIntent().getIntExtra("user_id", -1);
+        userId = getIntent().getStringExtra("user_id");
         addressId = getIntent().getIntExtra("address_id", -1);
         isEditMode = (addressId != -1);
+        
+        if (userId == null || userId.isEmpty()) {
+            Toast.makeText(this, "Lỗi: Không xác định được user", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         
         dbHelper = new DatabaseHelper(this);
         apiService = ApiClient.getProvinceApiService();
@@ -285,17 +291,17 @@ public class AddEditAddressActivity extends AppCompatActivity {
                 Toast.makeText(this, "❌ Lỗi khi cập nhật địa chỉ", Toast.LENGTH_SHORT).show();
             }
         } else {
-            long result = dbHelper.addShippingAddress(userId, fullName, phone,
-                    province.getName(), district.getName(), ward.getName(),
-                    addressDetail, isDefault);
-
-            if (result != -1) {
-                Toast.makeText(this, "✅ Đã thêm địa chỉ mới", Toast.LENGTH_SHORT).show();
-                setResult(RESULT_OK);
-                finish();
-            } else {
-                Toast.makeText(this, "❌ Lỗi khi thêm địa chỉ", Toast.LENGTH_SHORT).show();
-            }
+            // TODO: Migrate to Firebase - create AddressRepository
+            Toast.makeText(this, "Chức năng đang được cập nhật", Toast.LENGTH_SHORT).show();
+            // long result = dbHelper.addShippingAddress(userId, fullName, phone,
+            //         province.getName(), district.getName(), ward.getName(),
+            //         addressDetail, isDefault);
+            // if (result != -1) {
+            //     Toast.makeText(this, "✅ Đã thêm địa chỉ mới", Toast.LENGTH_SHORT).show();
+            //     setResult(RESULT_OK);
+            // } else {
+            //     Toast.makeText(this, "❌ Lỗi khi thêm địa chỉ", Toast.LENGTH_SHORT).show();
+            // }
         }
     }
 

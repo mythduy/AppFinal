@@ -1,18 +1,21 @@
 package com.example.ecommerceapp;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.WishlistAdapter;
-import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
+import com.example.ecommerceapp.repository.ProductRepository;
+import com.example.ecommerceapp.repository.WishlistRepository;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import java.util.List;
 
 public class WishlistActivity extends AppCompatActivity {
@@ -20,18 +23,25 @@ public class WishlistActivity extends AppCompatActivity {
     private RecyclerView rvWishlist;
     private LinearLayout tvEmpty;
     private WishlistAdapter wishlistAdapter;
-    private DatabaseHelper dbHelper;
-    private int userId;
+    private WishlistRepository wishlistRepository;
+    private String userId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_wishlist);
 
-        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        // Get Firebase user ID
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser != null) {
+            userId = currentUser.getUid();
+        } else {
+            Toast.makeText(this, "Vui lòng đăng nhập", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
 
-        dbHelper = new DatabaseHelper(this);
+        wishlistRepository = WishlistRepository.getInstance();
 
         initViews();
         setupToolbar();
@@ -67,22 +77,35 @@ public class WishlistActivity extends AppCompatActivity {
     }
 
     private void loadWishlist() {
-        List<Product> products = dbHelper.getWishlistProducts(userId);
-        wishlistAdapter.updateProducts(products);
+        wishlistRepository.getWishlistProducts(userId, new ProductRepository.OnProductsCallback() {
+            @Override
+            public void onSuccess(List<Product> products) {
+                wishlistAdapter.updateProducts(products);
 
-        if (products.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
-            rvWishlist.setVisibility(View.GONE);
-            if (getSupportActionBar() != null) {
-                getSupportActionBar().setSubtitle("0 sản phẩm");
+                if (products.isEmpty()) {
+                    tvEmpty.setVisibility(View.VISIBLE);
+                    rvWishlist.setVisibility(View.GONE);
+                    if (getSupportActionBar() != null) {
+                        getSupportActionBar().setSubtitle("0 sản phẩm");
+                    }
+                } else {
+                    tvEmpty.setVisibility(View.GONE);
+                    rvWishlist.setVisibility(View.VISIBLE);
+                    if (getSupportActionBar() != null) {
+                        getSupportActionBar().setSubtitle(products.size() + " sản phẩm");
+                    }
+                }
             }
-        } else {
-            tvEmpty.setVisibility(View.GONE);
-            rvWishlist.setVisibility(View.VISIBLE);
-            if (getSupportActionBar() != null) {
-                getSupportActionBar().setSubtitle(products.size() + " sản phẩm");
+
+            @Override
+            public void onFailure(Exception e) {
+                Toast.makeText(WishlistActivity.this, 
+                    "Lỗi tải danh sách yêu thích: " + e.getMessage(), 
+                    Toast.LENGTH_SHORT).show();
+                tvEmpty.setVisibility(View.VISIBLE);
+                rvWishlist.setVisibility(View.GONE);
             }
-        }
+        });
     }
 
     @Override
