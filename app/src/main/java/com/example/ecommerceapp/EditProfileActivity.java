@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat;
 import com.bumptech.glide.Glide;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.User;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -41,7 +42,7 @@ public class EditProfileActivity extends AppCompatActivity {
     private com.google.android.material.button.MaterialButton btnSave;
     private com.google.android.material.appbar.MaterialToolbar toolbar;
     private DatabaseHelper dbHelper;
-    private String userId;
+    private int userId;
     private String avatarUrl;
 
     // Activity Result Launchers
@@ -53,11 +54,8 @@ public class EditProfileActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_edit_profile);
 
-        // Get Firebase user ID
-        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
-        if (firebaseUser != null) {
-            userId = firebaseUser.getUid();
-        }
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        userId = AppConstants.getSafeUserId(prefs);
 
         dbHelper = new DatabaseHelper(this);
 
@@ -211,8 +209,7 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void loadUserInfo() {
-        // TODO: Migrate to UserRepository
-        User user = null; // dbHelper.getUserById(userId);
+        User user = dbHelper.getUserById(userId);
         if (user != null) {
             etFullName.setText(user.getFullName());
             etBio.setText(user.getBio());
@@ -270,8 +267,7 @@ public class EditProfileActivity extends AppCompatActivity {
         }
 
         User user = new User();
-        // TODO: Migrate - userId is now String
-        // user.setId(userId);
+        user.setId(userId);
         user.setFullName(fullName);
         user.setBio(bio);
         user.setGender(gender);

@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.ShippingAddressAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.ShippingAddress;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
@@ -23,18 +24,15 @@ public class ShippingAddressesActivity extends AppCompatActivity {
     private android.widget.LinearLayout layoutEmpty;
     private ShippingAddressAdapter adapter;
     private DatabaseHelper dbHelper;
-    private String userId;
+    private int userId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_shipping_addresses);
 
-        // Get Firebase user ID
-        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
-        if (firebaseUser != null) {
-            userId = firebaseUser.getUid();
-        }
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        userId = AppConstants.getSafeUserId(prefs);
 
         dbHelper = new DatabaseHelper(this);
 
@@ -48,11 +46,9 @@ public class ShippingAddressesActivity extends AppCompatActivity {
         toolbar = findViewById(R.id.toolbar);
         rvAddresses = findViewById(R.id.rvAddresses);
         layoutEmpty = findViewById(R.id.layoutEmpty);
-        View btnAddAddress = findViewById(R.id.btnAddAddress);
+        MaterialButton btnAddAddress = findViewById(R.id.btnAddAddress);
 
-        if (btnAddAddress != null) {
-            btnAddAddress.setOnClickListener(v -> showAddAddressDialog());
-        }
+        btnAddAddress.setOnClickListener(v -> showAddAddressDialog());
     }
 
     private void setupToolbar() {
@@ -91,8 +87,7 @@ public class ShippingAddressesActivity extends AppCompatActivity {
     }
 
     private void loadAddresses() {
-        // TODO: Migrate to Firebase
-        java.util.List<ShippingAddress> addresses = new java.util.ArrayList<>(); // dbHelper.getShippingAddresses(userId);
+        List<ShippingAddress> addresses = dbHelper.getShippingAddresses(userId);
         
         if (addresses.isEmpty()) {
             rvAddresses.setVisibility(View.GONE);
@@ -127,8 +122,7 @@ public class ShippingAddressesActivity extends AppCompatActivity {
     }
 
     private void setDefaultAddress(ShippingAddress address) {
-        // TODO: Migrate to Firebase
-        boolean success = false; // dbHelper.setDefaultAddress(userId, address.getId());
+        boolean success = dbHelper.setDefaultAddress(userId, address.getId());
         if (success) {
             Toast.makeText(this, "✅ Đã đặt làm địa chỉ mặc định", Toast.LENGTH_SHORT).show();
             loadAddresses();

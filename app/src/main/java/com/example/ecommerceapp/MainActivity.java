@@ -19,12 +19,11 @@ import com.bumptech.glide.Glide;
 import com.example.ecommerceapp.adapters.BannerAdapter;
 import com.example.ecommerceapp.adapters.CategoryAdapter;
 import com.example.ecommerceapp.adapters.ProductAdapter;
+import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
-import com.example.ecommerceapp.models.User;
-import com.example.ecommerceapp.repository.ProductRepository;
-import com.example.ecommerceapp.repository.CartRepository;
-import com.example.ecommerceapp.repository.UserRepository;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.example.ecommerceapp.utils.LogUtil;
+import com.example.ecommerceapp.models.User;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -49,10 +48,8 @@ public class MainActivity extends AppCompatActivity {
     private Runnable bannerRunnable;
     private ProductAdapter productAdapter;
     private CategoryAdapter categoryAdapter;
-    private ProductRepository productRepository;
-    private CartRepository cartRepository;
-    private UserRepository userRepository;
-    private String userId;
+    private DatabaseHelper dbHelper;
+    private int userId;
     private int cartCount = 0;
     private com.example.ecommerceapp.utils.ProductFilterHelper filterHelper;
     private MaterialButton btnFilter, btnSort;
@@ -64,15 +61,39 @@ public class MainActivity extends AppCompatActivity {
             setContentView(R.layout.activity_main);
 
             SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            userId = prefs.getString("user_id", null);
-
-            // Initialize Firebase Repositories
-            productRepository = ProductRepository.getInstance();
-            cartRepository = CartRepository.getInstance();
-            userRepository = UserRepository.getInstance();
             
-            // TODO: Data migration from SQLite to Firestore will be done separately
-            // For now, Firebase will start with empty data
+            // Fix ClassCastException: Xử lý an toàn khi đọc user_id
+            userId = AppConstants.getSafeUserId(prefs);
+            if (userId == -1 && prefs.contains(AppConstants.PREF_USERNAME)) {
+                // Nếu có username nhưng userId bị lỗi, thông báo user
+                Toast.makeText(this, "Đã reset phiên đăng nhập. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+            }
+
+            // Không yêu cầu đăng nhập ngay, cho phép xem sản phẩm
+            
+            // XÓA DATABASE CŨ VÀ TẠO LẠI - CHỈ CHẠY 1 LẦN
+            // Sau khi chạy app 1 lần thành công, hãy comment lại 2 dòng này
+            // IMPORTANT: ĐÃ COMMENT LẠI ĐỂ KHÔNG MẤT DATA
+            // this.deleteDatabase("ecommerce.db");
+            
+            dbHelper = new DatabaseHelper(this);
+            
+            // Fix product ratings on first launch
+            SharedPreferences appPrefs = getSharedPreferences("AppPrefs", MODE_PRIVATE);
+            if (!appPrefs.getBoolean("ratings_fixed", false)) {
+                dbHelper.fixProductRatings();
+                appPrefs.edit().putBoolean("ratings_fixed", true).apply();
+            }
+            
+            // CHỈ CHẠY 1 LẦN ĐỂ CẬP NHẬT HÌNH ẢNH
+            // dbHelper.updateProductImages();
+            
+            // CHỈ CHẠY 1 LẦN để copy ảnh từ assets sang internal storage
+            // Sau khi chạy xong, comment lại dòng này
+            //dbHelper.migrateProductImagesFromAssets();
+            
+            // Migrate category images from assets (chỉ chạy 1 lần)
+            new com.example.ecommerceapp.utils.CategoryImageManager(this).migrateCategoryImagesFromAssets();
 
             initViews();
             setupToolbar();
@@ -104,18 +125,18 @@ public class MainActivity extends AppCompatActivity {
         btnFilter = findViewById(R.id.btnFilter);
         btnSort = findViewById(R.id.btnSort);
         
-        // TODO: Refactor filter helper to use ProductRepository
-        // filterHelper = new com.example.ecommerceapp.utils.ProductFilterHelper(
-        //     this, productRepository, filteredProducts -> {
-        //         productAdapter.updateProducts(filteredProducts);
-        //         if (filteredProducts.isEmpty()) {
-        //             Toast.makeText(this, "Không tìm thấy sản phẩm phù hợp", Toast.LENGTH_SHORT).show();
-        //         }
-        //     });
+        // Setup filter helper
+        filterHelper = new com.example.ecommerceapp.utils.ProductFilterHelper(
+            this, dbHelper, filteredProducts -> {
+                productAdapter.updateProducts(filteredProducts);
+                if (filteredProducts.isEmpty()) {
+                    Toast.makeText(this, "Không tìm thấy sản phẩm phù hợp", Toast.LENGTH_SHORT).show();
+                }
+            });
         
-        // Setup filter and sort buttons - Temporarily disabled
-        btnFilter.setOnClickListener(v -> Toast.makeText(this, "Filter sẽ được cập nhật sau", Toast.LENGTH_SHORT).show());
-        btnSort.setOnClickListener(v -> Toast.makeText(this, "Sort sẽ được cập nhật sau", Toast.LENGTH_SHORT).show());
+        // Setup filter and sort buttons
+        btnFilter.setOnClickListener(v -> filterHelper.showFilterBottomSheet());
+        btnSort.setOnClickListener(v -> filterHelper.showSortDialog());
         
         // Setup "Xem tất cả" button
         findViewById(R.id.tvViewAllCategories).setOnClickListener(v -> {
@@ -129,16 +150,9 @@ public class MainActivity extends AppCompatActivity {
             refreshPage();
         });
         
-        // Setup app logo LONG CLICK - open migration tool (admin only)
-        ivAppLogo.setOnLongClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, DataMigrationActivity.class);
-            startActivity(intent);
-            return true;
-        });
-        
         // Setup profile avatar click
         ivProfile.setOnClickListener(v -> {
-            if (userId == null || userId.isEmpty()) {
+            if (userId == -1) {
                 Toast.makeText(this, "Vui lòng đăng nhập 🔐", Toast.LENGTH_SHORT).show();
                 Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                 startActivity(intent);
@@ -302,29 +316,19 @@ public class MainActivity extends AppCompatActivity {
         rvCategories.setLayoutManager(new androidx.recyclerview.widget.LinearLayoutManager(
                 this, androidx.recyclerview.widget.LinearLayoutManager.HORIZONTAL, false));
 
-        // Load categories from Firestore
-        productRepository.getAllCategories(new ProductRepository.OnCategoriesCallback() {
-            @Override
-            public void onSuccess(List<String> categories) {
-                categoryAdapter = new CategoryAdapter(MainActivity.this, categories, category -> {
-                    loadProductsByCategory(category);
-                    tabLayout.selectTab(null);
-                });
-                rvCategories.setAdapter(categoryAdapter);
-            }
-            
-            @Override
-            public void onFailure(Exception e) {
-                Toast.makeText(MainActivity.this, "Lỗi tải danh mục: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
+        List<String> categories = dbHelper.getAllCategories();
+        categoryAdapter = new CategoryAdapter(this, categories, category -> {
+            loadProductsByCategory(category);
+            tabLayout.selectTab(null);
         });
+        rvCategories.setAdapter(categoryAdapter);
     }
 
     private void setupProducts() {
         rvProducts.setLayoutManager(new GridLayoutManager(this, 2));
         productAdapter = new ProductAdapter(this, new ArrayList<>(), product -> {
             Intent intent = new Intent(MainActivity.this, ProductDetailActivity.class);
-            intent.putExtra("product_id", product.getDocumentId());
+            intent.putExtra("product_id", product.getId());
             startActivity(intent);
         });
         
@@ -350,7 +354,7 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             } else if (id == R.id.nav_cart) {
                 // Kiểm tra đăng nhập khi vào giỏ hàng
-                if (userId == null || userId.isEmpty()) {
+                if (userId == -1) {
                     Toast.makeText(this, "Vui lòng đăng nhập để xem giỏ hàng", Toast.LENGTH_SHORT).show();
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     startActivity(intent);
@@ -363,7 +367,7 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             } else if (id == R.id.nav_profile) {
                 // Kiểm tra đăng nhập khi vào trang cá nhân
-                if (userId == null || userId.isEmpty()) {
+                if (userId == -1) {
                     Toast.makeText(this, "Vui lòng đăng nhập", Toast.LENGTH_SHORT).show();
                     Intent intent = new Intent(MainActivity.this, LoginActivity.class);
                     startActivity(intent);
@@ -383,70 +387,52 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadProducts(String type) {
-        ProductRepository.OnProductsCallback callback = new ProductRepository.OnProductsCallback() {
-            @Override
-            public void onSuccess(List<Product> products) {
-                productAdapter.updateProducts(products);
-            }
-            
-            @Override
-            public void onFailure(Exception e) {
-                Toast.makeText(MainActivity.this, "Lỗi tải sản phẩm: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        };
-        
+        List<Product> products;
         switch (type) {
             case "new":
-                productRepository.getNewProducts(callback);
+                products = dbHelper.getLatestProducts(10);
                 break;
             case "featured":
-                productRepository.getFeaturedProducts(callback);
+                products = dbHelper.getFeaturedProducts(10);
                 break;
             case "bestseller":
-                productRepository.getHotProducts(callback); // Hot = Bestseller
+                products = dbHelper.getBestsellerProducts(10);
                 break;
             default:
-                productRepository.getAllProducts(callback);
+                products = dbHelper.getAllProducts();
         }
+        productAdapter.updateProducts(products);
     }
 
+    // this.deleteDatabase("ecommerce.db");
+    // dbHelper.updateProductImages();
+
     private void loadProductsByCategory(String category) {
-        productRepository.getProductsByCategory(category, new ProductRepository.OnProductsCallback() {
-            @Override
-            public void onSuccess(List<Product> products) {
-                productAdapter.updateProducts(products);
-            }
-            
-            @Override
-            public void onFailure(Exception e) {
-                Toast.makeText(MainActivity.this, "Lỗi tải sản phẩm: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
+        List<Product> products = dbHelper.getProductsByCategory(category);
+        productAdapter.updateProducts(products);
     }
 
     private void updateCartBadge() {
-        if (userId != null && !userId.isEmpty()) {
-            cartRepository.getCartItemCount(userId, count -> {
-                cartCount = count;
-                
-                // Update badge in bottom navigation
-                BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
-                if (cartCount > 0) {
-                    badge.setVisible(true);
-                    badge.setNumber(cartCount);
-                    badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(MainActivity.this, R.color.colorRed));
-                } else {
-                    badge.setVisible(false);
-                }
-                
-                // Update badge in toolbar
-                if (cartCount > 0) {
-                    tvCartBadge.setText(String.valueOf(cartCount));
-                    tvCartBadge.setVisibility(View.VISIBLE);
-                } else {
-                    tvCartBadge.setVisibility(View.GONE);
-                }
-            });
+        if (userId != -1) {
+            cartCount = dbHelper.getCartItemCount(userId); // Sử dụng method mới đếm số sản phẩm, không phải tổng quantity
+            
+            // Update badge in bottom navigation
+            BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
+            if (cartCount > 0) {
+                badge.setVisible(true);
+                badge.setNumber(cartCount);
+                badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorRed));
+            } else {
+                badge.setVisible(false);
+            }
+            
+            // Update badge in toolbar
+            if (cartCount > 0) {
+                tvCartBadge.setText(String.valueOf(cartCount));
+                tvCartBadge.setVisibility(View.VISIBLE);
+            } else {
+                tvCartBadge.setVisibility(View.GONE);
+            }
         } else {
             tvCartBadge.setVisibility(View.GONE);
         }
@@ -465,42 +451,28 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void searchProducts(String query) {
-        productRepository.searchProducts(query, new ProductRepository.OnProductsCallback() {
-            @Override
-            public void onSuccess(List<Product> products) {
-                productAdapter.updateProducts(products);
-            }
-            
-            @Override
-            public void onFailure(Exception e) {
-                Toast.makeText(MainActivity.this, "Lỗi tìm kiếm: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
+        List<Product> products = dbHelper.searchProducts(query);
+        productAdapter.updateProducts(products);
         tabLayout.selectTab(null);
     }
 
     private void loadUserAvatar() {
-        if (userId != null && !userId.isEmpty()) {
-            userRepository.getUserById(userId, new UserRepository.OnUserCallback() {
-                @Override
-                public void onSuccess(User user) {
-                    if (user != null && user.getAvatarUrl() != null && !user.getAvatarUrl().isEmpty()) {
-                        // Load from Firebase Storage URL or assets
-                        Glide.with(MainActivity.this)
-                                .load(user.getAvatarUrl())
-                                .circleCrop()
-                                .placeholder(R.drawable.ic_avatar_placeholder)
-                                .into(ivProfile);
-                    } else {
-                        ivProfile.setImageResource(R.drawable.ic_avatar_placeholder);
-                    }
-                }
-                
-                @Override
-                public void onFailure(Exception e) {
+        if (userId != -1) {
+            User user = dbHelper.getUserById(userId);
+            if (user != null && user.getAvatarUrl() != null && !user.getAvatarUrl().isEmpty()) {
+                File avatarFile = new File(user.getAvatarUrl());
+                if (avatarFile.exists()) {
+                    Glide.with(this)
+                            .load(avatarFile)
+                            .circleCrop()
+                            .placeholder(R.drawable.ic_avatar_placeholder)
+                            .into(ivProfile);
+                } else {
                     ivProfile.setImageResource(R.drawable.ic_avatar_placeholder);
                 }
-            });
+            } else {
+                ivProfile.setImageResource(R.drawable.ic_avatar_placeholder);
+            }
         } else {
             ivProfile.setImageResource(R.drawable.ic_avatar_placeholder);
         }
@@ -512,7 +484,7 @@ public class MainActivity extends AppCompatActivity {
         
         // Cập nhật lại userId khi quay lại (sau khi đăng nhập)
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getString("user_id", null);
+        userId = AppConstants.getSafeUserId(prefs);
         
         // Load avatar mới nhất
         loadUserAvatar();

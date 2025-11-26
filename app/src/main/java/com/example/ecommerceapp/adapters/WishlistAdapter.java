@@ -3,6 +3,7 @@ package com.example.ecommerceapp.adapters;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,11 +16,8 @@ import androidx.cardview.widget.CardView;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.LoginActivity;
 import com.example.ecommerceapp.R;
+import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
-import com.example.ecommerceapp.repository.CartRepository;
-import com.example.ecommerceapp.repository.WishlistRepository;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,9 +28,7 @@ public class WishlistAdapter extends RecyclerView.Adapter<WishlistAdapter.Wishli
     private List<Product> products;
     private OnProductClickListener listener;
     private OnWishlistUpdateListener updateListener;
-    private WishlistRepository wishlistRepository;
-    private CartRepository cartRepository;
-    private String userId;
+    private DatabaseHelper dbHelper;
 
     public interface OnProductClickListener {
         void onProductClick(Product product);
@@ -53,14 +49,7 @@ public class WishlistAdapter extends RecyclerView.Adapter<WishlistAdapter.Wishli
         this.products = new ArrayList<>();
         this.listener = listener;
         this.updateListener = updateListener;
-        this.wishlistRepository = WishlistRepository.getInstance();
-        this.cartRepository = CartRepository.getInstance();
-        
-        // Get Firebase user ID
-        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
-        if (currentUser != null) {
-            this.userId = currentUser.getUid();
-        }
+        this.dbHelper = new DatabaseHelper(context);
     }
 
     public void setOnCartUpdateListener(OnCartUpdateListener listener) {
@@ -197,27 +186,16 @@ public class WishlistAdapter extends RecyclerView.Adapter<WishlistAdapter.Wishli
                     .setTitle("Xóa khỏi yêu thích")
                     .setMessage("Bạn có chắc muốn xóa sản phẩm này khỏi danh sách yêu thích?")
                     .setPositiveButton("Xóa", (dialog, which) -> {
-                        if (userId == null) {
-                            Toast.makeText(context, "Vui lòng đăng nhập", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
+                        SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
+                        int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
                         
-                        wishlistRepository.removeFromWishlist(userId, product.getId(), new WishlistRepository.OnWishlistCallback() {
-                            @Override
-                            public void onSuccess() {
-                                Toast.makeText(context, "Đã xóa khỏi yêu thích", Toast.LENGTH_SHORT).show();
-                                if (updateListener != null) {
-                                    updateListener.onWishlistUpdated();
-                                }
+                        boolean success = dbHelper.removeFromWishlist(userId, product.getId());
+                        if (success) {
+                            Toast.makeText(context, "Đã xóa khỏi yêu thích", Toast.LENGTH_SHORT).show();
+                            if (updateListener != null) {
+                                updateListener.onWishlistUpdated();
                             }
-
-                            @Override
-                            public void onFailure(Exception e) {
-                                Toast.makeText(context, 
-                                    "Lỗi khi xóa: " + e.getMessage(), 
-                                    Toast.LENGTH_SHORT).show();
-                            }
-                        });
+                        }
                     })
                     .setNegativeButton("Hủy", null)
                     .show();
@@ -229,30 +207,26 @@ public class WishlistAdapter extends RecyclerView.Adapter<WishlistAdapter.Wishli
                 return;
             }
 
-            if (userId == null) {
+            SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
+
+            if (userId == -1) {
                 Toast.makeText(context, "Vui lòng đăng nhập để thêm vào giỏ hàng", Toast.LENGTH_LONG).show();
                 Intent intent = new Intent(context, LoginActivity.class);
                 context.startActivity(intent);
                 return;
             }
 
-            cartRepository.addToCart(userId, product.getId(), 1, new CartRepository.OnCartCallback() {
-                @Override
-                public void onSuccess() {
-                    Toast.makeText(context, "Đã thêm vào giỏ hàng", Toast.LENGTH_SHORT).show();
-                    // Callback để cập nhật badge
-                    if (cartUpdateListener != null) {
-                        cartUpdateListener.onCartUpdated();
-                    }
+            long result = dbHelper.addToCart(userId, product.getId(), 1);
+            if (result != -1) {
+                Toast.makeText(context, "Đã thêm vào giỏ hàng", Toast.LENGTH_SHORT).show();
+                // Callback để cập nhật badge
+                if (cartUpdateListener != null) {
+                    cartUpdateListener.onCartUpdated();
                 }
-
-                @Override
-                public void onFailure(Exception e) {
-                    Toast.makeText(context, 
-                        "Lỗi khi thêm vào giỏ hàng: " + e.getMessage(), 
-                        Toast.LENGTH_SHORT).show();
-                }
-            });
+            } else {
+                Toast.makeText(context, "Lỗi khi thêm vào giỏ hàng", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 }

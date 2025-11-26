@@ -23,6 +23,7 @@ import com.example.ecommerceapp.models.District;
 import com.example.ecommerceapp.models.Order;
 import com.example.ecommerceapp.models.Province;
 import com.example.ecommerceapp.models.ShippingAddress;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.example.ecommerceapp.models.User;
 import com.example.ecommerceapp.models.Ward;
 import com.example.ecommerceapp.adapters.AddressSelectionAdapter;
@@ -53,7 +54,7 @@ public class CheckoutActivity extends AppCompatActivity {
     private CheckoutProductAdapter productAdapter;
     
     private DatabaseHelper dbHelper;
-    private String userId;
+    private int userId;
     private ArrayList<Integer> selectedCartIds;
     private ShippingAddress selectedAddress;
     private double shippingFee = 15000; // 15k phí ship
@@ -63,11 +64,8 @@ public class CheckoutActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_checkout);
 
-        // Get Firebase user ID
-        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
-        if (firebaseUser != null) {
-            userId = firebaseUser.getUid();
-        }
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        userId = AppConstants.getSafeUserId(prefs);
 
         // Nhận danh sách cart items đã chọn
         selectedCartIds = getIntent().getIntegerArrayListExtra("selected_cart_ids");
@@ -139,8 +137,7 @@ public class CheckoutActivity extends AppCompatActivity {
 
 
     private void loadDefaultShippingAddress() {
-        // TODO: Migrate to Firebase
-        selectedAddress = null; // dbHelper.getDefaultShippingAddress(userId);
+        selectedAddress = dbHelper.getDefaultShippingAddress(userId);
         if (selectedAddress != null) {
             // Reset text color to default
             tvDefaultAddress.setTextColor(getResources().getColor(R.color.colorTextSecondary));
@@ -165,8 +162,7 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void showAddressSelectionDialog() {
-        // TODO: Migrate to Firebase
-        List<ShippingAddress> addresses = new ArrayList<>(); // dbHelper.getShippingAddresses(userId);
+        List<ShippingAddress> addresses = dbHelper.getShippingAddresses(userId);
         
         if (addresses.isEmpty()) {
             new MaterialAlertDialogBuilder(this)
@@ -258,8 +254,7 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void calculateTotal() {
-        // TODO: Migrate to CartRepository
-        List<CartItem> allCartItems = new ArrayList<>(); // dbHelper.getCartItems(userId);
+        List<CartItem> allCartItems = dbHelper.getCartItems(userId);
         double subtotal = 0;
         
         // Chỉ tính tổng cho các sản phẩm đã chọn
@@ -304,8 +299,7 @@ public class CheckoutActivity extends AppCompatActivity {
             paymentMethod = "Cash on Delivery (COD)";
         }
 
-        // TODO: Migrate to CartRepository
-        List<CartItem> allCartItems = new ArrayList<>(); // dbHelper.getCartItems(userId);
+        List<CartItem> allCartItems = dbHelper.getCartItems(userId);
         
         // Lọc chỉ lấy các sản phẩm đã chọn
         List<CartItem> selectedCartItems = new ArrayList<>();
@@ -330,12 +324,8 @@ public class CheckoutActivity extends AppCompatActivity {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
         String orderDate = sdf.format(new Date());
 
-        // Get full address safely
-        String fullAddress = selectedAddress != null ? selectedAddress.getFullAddress() : "";
-        
-        // TODO: Migrate to OrderRepository with String userId
-        Order order = new Order(0, userId, orderDate, totalAmount, // Pass String userId
-                Order.STATUS_PENDING, fullAddress, paymentMethod);
+        Order order = new Order(0, userId, orderDate, totalAmount,
+                Order.STATUS_PENDING, selectedAddress.getFullAddress(), paymentMethod);
 
         long orderId = dbHelper.createOrder(order, selectedCartItems);
 

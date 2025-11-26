@@ -23,8 +23,9 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.CartAdapter;
+import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.CartItem;
-import com.example.ecommerceapp.repository.CartRepository;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -40,8 +41,8 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
     private BottomNavigationView bottomNav;
     private View layoutItemCount;
     private CartAdapter cartAdapter;
-    private CartRepository cartRepository;
-    private String userId;
+    private DatabaseHelper dbHelper;
+    private int userId;
     private List<CartItem> cartItems = new ArrayList<>();
 
     @Override
@@ -50,9 +51,9 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
         setContentView(R.layout.activity_cart);
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getString("user_id", null);
+        userId = AppConstants.getSafeUserId(prefs);
 
-        cartRepository = CartRepository.getInstance();
+        dbHelper = new DatabaseHelper(this);
 
         toolbar = findViewById(R.id.toolbar);
         bottomNav = findViewById(R.id.bottomNav);
@@ -114,7 +115,7 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
 
     private void setupRecyclerView() {
         rvCart.setLayoutManager(new LinearLayoutManager(this));
-        cartAdapter = new CartAdapter(this, userId, this);
+        cartAdapter = new CartAdapter(this, dbHelper, this);
         rvCart.setAdapter(cartAdapter);
     }
 
@@ -153,29 +154,9 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
     }
 
     private void loadCart() {
-        if (userId == null || userId.isEmpty()) {
-            cartItems = new ArrayList<>();
-            cartAdapter.updateCartItems(cartItems);
-            updateTotalAndSelection();
-            return;
-        }
-        
-        cartRepository.getCartItems(userId, new CartRepository.OnCartItemsCallback() {
-            @Override
-            public void onSuccess(List<CartItem> items) {
-                cartItems = items;
-                cartAdapter.updateCartItems(cartItems);
-                updateTotalAndSelection();
-            }
-            
-            @Override
-            public void onFailure(Exception e) {
-                Toast.makeText(CartActivity.this, "Lỗi tải giỏ hàng: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                cartItems = new ArrayList<>();
-                cartAdapter.updateCartItems(cartItems);
-                updateTotalAndSelection();
-            }
-        });
+        cartItems = dbHelper.getCartItems(userId);
+        cartAdapter.updateCartItems(cartItems);
+        updateTotalAndSelection();
     }
 
     private void updateTotalAndSelection() {
@@ -256,31 +237,11 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
                 .setTitle("Xóa sản phẩm")
                 .setMessage("Bạn có chắc muốn xóa " + selectedItems.size() + " sản phẩm đã chọn?")
                 .setPositiveButton("Xóa", (dialog, which) -> {
-                    // Delete items one by one
-                    int[] deletedCount = {0};
-                    int totalToDelete = selectedItems.size();
-                    
                     for (CartItem item : selectedItems) {
-                        cartRepository.removeFromCart(userId, item.getProductId(), new CartRepository.OnCartCallback() {
-                            @Override
-                            public void onSuccess() {
-                                deletedCount[0]++;
-                                if (deletedCount[0] == totalToDelete) {
-                                    Toast.makeText(CartActivity.this, "Đã xóa " + totalToDelete + " sản phẩm", Toast.LENGTH_SHORT).show();
-                                    loadCart();
-                                }
-                            }
-                            
-                            @Override
-                            public void onFailure(Exception e) {
-                                deletedCount[0]++;
-                                if (deletedCount[0] == totalToDelete) {
-                                    Toast.makeText(CartActivity.this, "Đã xóa một số sản phẩm", Toast.LENGTH_SHORT).show();
-                                    loadCart();
-                                }
-                            }
-                        });
+                        dbHelper.removeFromCart(item.getId());
                     }
+                    Toast.makeText(this, "Đã xóa " + selectedItems.size() + " sản phẩm", Toast.LENGTH_SHORT).show();
+                    loadCart();
                 })
                 .setNegativeButton("Hủy", null)
                 .show();

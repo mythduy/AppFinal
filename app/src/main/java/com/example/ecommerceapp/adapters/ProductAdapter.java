@@ -17,9 +17,8 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.example.ecommerceapp.LoginActivity;
 import com.example.ecommerceapp.R;
+import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
-import com.example.ecommerceapp.repository.CartRepository;
-import com.example.ecommerceapp.repository.WishlistRepository;
 import java.text.NumberFormat;
 import java.util.List;
 import java.util.Locale;
@@ -28,8 +27,7 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
     private Context context;
     private List<Product> products;
     private OnProductClickListener listener;
-    private CartRepository cartRepository;
-    private WishlistRepository wishlistRepository;
+    private DatabaseHelper dbHelper;
     private OnCartUpdateListener cartUpdateListener;
 
     public interface OnProductClickListener {
@@ -44,8 +42,7 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
         this.context = context;
         this.products = products;
         this.listener = listener;
-        this.cartRepository = CartRepository.getInstance();
-        this.wishlistRepository = WishlistRepository.getInstance();
+        this.dbHelper = new DatabaseHelper(context);
     }
 
     public void setOnCartUpdateListener(OnCartUpdateListener listener) {
@@ -79,7 +76,7 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
         CardView cardView;
         ImageView ivProduct, ivFavorite;
         TextView tvName, tvPrice, tvStock, tvBadge, tvOutOfStock;
-        View btnAddToCart;
+        ImageButton btnAddToCart;
 
         ProductViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -219,21 +216,13 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
             
             // Update wishlist icon
             SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-            String userId = prefs.getString("user_id", null);
-            if (userId != null && !userId.isEmpty()) {
-                wishlistRepository.isInWishlist(userId, product.getId(), isInWishlist -> {
-                    if (isInWishlist) {
-                        // Trong wishlist: dùng filled icon màu đỏ
-                        ivFavorite.setImageResource(R.drawable.ic_favorite_filled);
-                        ivFavorite.clearColorFilter();
-                    } else {
-                        // Không trong wishlist: dùng border icon màu xám
-                        ivFavorite.setImageResource(R.drawable.ic_favorite_border);
-                        ivFavorite.setColorFilter(androidx.core.content.ContextCompat.getColor(context, R.color.colorTextSecondary));
-                    }
-                });
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
+            if (userId != -1 && dbHelper.isInWishlist(userId, product.getId())) {
+                // Trong wishlist: dùng filled icon màu đỏ
+                ivFavorite.setImageResource(R.drawable.ic_favorite_filled);
+                ivFavorite.clearColorFilter();
             } else {
-                // Chưa đăng nhập: hiển thị border icon
+                // Không trong wishlist: dùng border icon màu xám
                 ivFavorite.setImageResource(R.drawable.ic_favorite_border);
                 ivFavorite.setColorFilter(androidx.core.content.ContextCompat.getColor(context, R.color.colorTextSecondary));
             }
@@ -251,75 +240,56 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
             }
 
             SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-            String userId = prefs.getString("user_id", null);
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
 
             // Nếu chưa đăng nhập, chuyển đến trang đăng nhập
-            if (userId == null || userId.isEmpty()) {
+            if (userId == -1) {
                 Toast.makeText(context, "Vui lòng đăng nhập để thêm vào giỏ hàng", Toast.LENGTH_LONG).show();
                 Intent intent = new Intent(context, LoginActivity.class);
                 context.startActivity(intent);
                 return;
             }
 
-            cartRepository.addToCart(userId, product.getId(), 1, new CartRepository.OnCartCallback() {
-                @Override
-                public void onSuccess() {
-                    Toast.makeText(context, "Đã thêm \"" + product.getName() + "\" vào giỏ hàng", Toast.LENGTH_SHORT).show();
-                    // Callback để cập nhật badge
-                    if (cartUpdateListener != null) {
-                        cartUpdateListener.onCartUpdated();
-                    }
+            long result = dbHelper.addToCart(userId, product.getId(), 1);
+            if (result != -1) {
+                Toast.makeText(context, "Đã thêm \"" + product.getName() + "\" vào giỏ hàng", Toast.LENGTH_SHORT).show();
+                // Callback để cập nhật badge
+                if (cartUpdateListener != null) {
+                    cartUpdateListener.onCartUpdated();
                 }
-                
-                @Override
-                public void onFailure(Exception e) {
-                    Toast.makeText(context, "Lỗi: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                }
-            });
+            } else {
+                Toast.makeText(context, "Lỗi khi thêm vào giỏ hàng", Toast.LENGTH_SHORT).show();
+            }
         }
 
         void toggleWishlist(Product product) {
             SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-            String userId = prefs.getString("user_id", null);
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
 
-            if (userId == null || userId.isEmpty()) {
+            if (userId == -1) {
                 Toast.makeText(context, "Vui lòng đăng nhập để sử dụng tính năng yêu thích", Toast.LENGTH_LONG).show();
                 Intent intent = new Intent(context, LoginActivity.class);
                 context.startActivity(intent);
                 return;
             }
 
-            wishlistRepository.isInWishlist(userId, product.getId(), isInWishlist -> {
-                if (isInWishlist) {
-                    // Remove from wishlist
-                    wishlistRepository.removeFromWishlist(userId, product.getId(), new WishlistRepository.OnWishlistCallback() {
-                        @Override
-                        public void onSuccess() {
-                            Toast.makeText(context, "Đã xóa khỏi yêu thích", Toast.LENGTH_SHORT).show();
-                            notifyItemChanged(getAdapterPosition());
-                        }
-                        
-                        @Override
-                        public void onFailure(Exception e) {
-                            Toast.makeText(context, "Lỗi: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                } else {
-                    // Add to wishlist
-                    wishlistRepository.addToWishlist(userId, product.getId(), new WishlistRepository.OnWishlistCallback() {
-                        @Override
-                        public void onSuccess() {
-                            Toast.makeText(context, "Đã thêm vào yêu thích", Toast.LENGTH_SHORT).show();
-                            notifyItemChanged(getAdapterPosition());
-                        }
-                        
-                        @Override
-                        public void onFailure(Exception e) {
-                            Toast.makeText(context, "Lỗi: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                        }
-                    });
+            if (dbHelper.isInWishlist(userId, product.getId())) {
+                // Remove from wishlist
+                boolean success = dbHelper.removeFromWishlist(userId, product.getId());
+                if (success) {
+                    Toast.makeText(context, "Đã xóa khỏi yêu thích", Toast.LENGTH_SHORT).show();
+                    notifyItemChanged(getAdapterPosition());
                 }
-            });
+            } else {
+                // Add to wishlist
+                long result = dbHelper.addToWishlist(userId, product.getId());
+                if (result != -1) {
+                    Toast.makeText(context, "Đã thêm vào yêu thích", Toast.LENGTH_SHORT).show();
+                    notifyItemChanged(getAdapterPosition());
+                } else {
+                    Toast.makeText(context, "Sản phẩm đã có trong danh sách yêu thích", Toast.LENGTH_SHORT).show();
+                }
+            }
         }
     }
 }

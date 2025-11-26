@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.CategoryGridAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.util.HashMap;
@@ -21,7 +22,7 @@ public class CategoriesActivity extends AppCompatActivity {
     private BottomNavigationView bottomNav;
     private CategoryGridAdapter categoryAdapter;
     private DatabaseHelper dbHelper;
-    private String userId;
+    private int userId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,10 +32,8 @@ public class CategoriesActivity extends AppCompatActivity {
         dbHelper = new DatabaseHelper(this);
         
         // Get user ID
-        com.google.firebase.auth.FirebaseUser firebaseUser = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
-        if (firebaseUser != null) {
-            userId = firebaseUser.getUid();
-        }
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        userId = AppConstants.getSafeUserId(prefs);
 
         initViews();
         setupToolbar();
@@ -104,18 +103,17 @@ public class CategoriesActivity extends AppCompatActivity {
     }
     
     private void updateCartBadge() {
-        if (userId != null && !userId.isEmpty()) {
-            // TODO: Migrate to CartRepository
-            com.example.ecommerceapp.repository.CartRepository.getInstance().getCartItemCount(userId, cartCount -> {
-                BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
-                if (cartCount > 0) {
-                    badge.setVisible(true);
-                    badge.setNumber(cartCount);
-                    badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorRed));
-                } else {
-                    badge.setVisible(false);
-                }
-            });
+        if (userId != -1) {
+            int cartCount = dbHelper.getCartItemCount(userId);
+            
+            BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_cart);
+            if (cartCount > 0) {
+                badge.setVisible(true);
+                badge.setNumber(cartCount);
+                badge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.colorRed));
+            } else {
+                badge.setVisible(false);
+            }
         }
     }
 
