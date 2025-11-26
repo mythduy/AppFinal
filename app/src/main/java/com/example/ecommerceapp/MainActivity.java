@@ -21,6 +21,7 @@ import com.example.ecommerceapp.adapters.CategoryAdapter;
 import com.example.ecommerceapp.adapters.ProductAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.example.ecommerceapp.utils.LogUtil;
 import com.example.ecommerceapp.models.User;
 import com.google.android.material.appbar.MaterialToolbar;
@@ -60,7 +61,13 @@ public class MainActivity extends AppCompatActivity {
             setContentView(R.layout.activity_main);
 
             SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            userId = prefs.getInt("user_id", -1);
+            
+            // Fix ClassCastException: Xử lý an toàn khi đọc user_id
+            userId = AppConstants.getSafeUserId(prefs);
+            if (userId == -1 && prefs.contains(AppConstants.PREF_USERNAME)) {
+                // Nếu có username nhưng userId bị lỗi, thông báo user
+                Toast.makeText(this, "Đã reset phiên đăng nhập. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+            }
 
             // Không yêu cầu đăng nhập ngay, cho phép xem sản phẩm
             
@@ -477,7 +484,7 @@ public class MainActivity extends AppCompatActivity {
         
         // Cập nhật lại userId khi quay lại (sau khi đăng nhập)
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        userId = AppConstants.getSafeUserId(prefs);
         
         // Load avatar mới nhất
         loadUserAvatar();

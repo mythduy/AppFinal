@@ -22,6 +22,7 @@ import com.example.ecommerceapp.adapters.ProductImagePagerAdapter;
 import com.example.ecommerceapp.adapters.ProductImageThumbnailAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.example.ecommerceapp.models.ProductImage;
 import com.google.android.material.appbar.CollapsingToolbarLayout;
 import com.google.android.material.button.MaterialButton;
@@ -71,7 +72,7 @@ public class ProductDetailActivity extends AppCompatActivity {
         setContentView(R.layout.activity_product_detail);
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        userId = AppConstants.getSafeUserId(prefs);
         String userRole = prefs.getString("user_role", "customer");
         isAdmin = userRole != null && "admin".equalsIgnoreCase(userRole.trim());
         

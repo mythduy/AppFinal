@@ -23,6 +23,7 @@ import com.example.ecommerceapp.models.District;
 import com.example.ecommerceapp.models.Order;
 import com.example.ecommerceapp.models.Province;
 import com.example.ecommerceapp.models.ShippingAddress;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.example.ecommerceapp.models.User;
 import com.example.ecommerceapp.models.Ward;
 import com.example.ecommerceapp.adapters.AddressSelectionAdapter;
@@ -64,7 +65,7 @@ public class CheckoutActivity extends AppCompatActivity {
         setContentView(R.layout.activity_checkout);
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        userId = AppConstants.getSafeUserId(prefs);
 
         // Nhận danh sách cart items đã chọn
         selectedCartIds = getIntent().getIntegerArrayListExtra("selected_cart_ids");

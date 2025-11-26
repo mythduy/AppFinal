@@ -30,7 +30,7 @@ public class ManageUsersActivity extends AppCompatActivity {
         dbHelper = new DatabaseHelper(this);
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        currentUserId = prefs.getInt("user_id", -1);
+        currentUserId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
 
         toolbar = findViewById(R.id.toolbar);
         rvUsers = findViewById(R.id.rvUsers);

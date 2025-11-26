@@ -216,7 +216,7 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
             
             // Update wishlist icon
             SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-            int userId = prefs.getInt("user_id", -1);
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
             if (userId != -1 && dbHelper.isInWishlist(userId, product.getId())) {
                 // Trong wishlist: dùng filled icon màu đỏ
                 ivFavorite.setImageResource(R.drawable.ic_favorite_filled);
@@ -240,7 +240,7 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
             }
 
             SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-            int userId = prefs.getInt("user_id", -1);
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
 
             // Nếu chưa đăng nhập, chuyển đến trang đăng nhập
             if (userId == -1) {
@@ -264,7 +264,7 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
 
         void toggleWishlist(Product product) {
             SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-            int userId = prefs.getInt("user_id", -1);
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
 
             if (userId == -1) {
                 Toast.makeText(context, "Vui lòng đăng nhập để sử dụng tính năng yêu thích", Toast.LENGTH_LONG).show();

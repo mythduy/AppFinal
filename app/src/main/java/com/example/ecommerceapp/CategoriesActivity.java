@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.CategoryGridAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.util.HashMap;
@@ -32,7 +33,7 @@ public class CategoriesActivity extends AppCompatActivity {
         
         // Get user ID
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        userId = AppConstants.getSafeUserId(prefs);
 
         initViews();
         setupToolbar();

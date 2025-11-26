@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.WishlistAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Product;
+import com.example.ecommerceapp.utils.AppConstants;
 import java.util.List;
 
 public class WishlistActivity extends AppCompatActivity {
@@ -29,7 +30,7 @@ public class WishlistActivity extends AppCompatActivity {
         setContentView(R.layout.activity_wishlist);
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        userId = AppConstants.getSafeUserId(prefs);
 
         dbHelper = new DatabaseHelper(this);
 

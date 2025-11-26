@@ -187,7 +187,7 @@ public class WishlistAdapter extends RecyclerView.Adapter<WishlistAdapter.Wishli
                     .setMessage("Bạn có chắc muốn xóa sản phẩm này khỏi danh sách yêu thích?")
                     .setPositiveButton("Xóa", (dialog, which) -> {
                         SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-                        int userId = prefs.getInt("user_id", -1);
+                        int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
                         
                         boolean success = dbHelper.removeFromWishlist(userId, product.getId());
                         if (success) {
@@ -208,7 +208,7 @@ public class WishlistAdapter extends RecyclerView.Adapter<WishlistAdapter.Wishli
             }
 
             SharedPreferences prefs = context.getSharedPreferences("UserPrefs", Context.MODE_PRIVATE);
-            int userId = prefs.getInt("user_id", -1);
+            int userId = com.example.ecommerceapp.utils.AppConstants.getSafeUserId(prefs);
 
             if (userId == -1) {
                 Toast.makeText(context, "Vui lòng đăng nhập để thêm vào giỏ hàng", Toast.LENGTH_LONG).show();

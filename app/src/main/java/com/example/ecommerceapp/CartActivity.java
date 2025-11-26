@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.ecommerceapp.adapters.CartAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.CartItem;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -50,7 +51,7 @@ public class CartActivity extends AppCompatActivity implements CartAdapter.OnCar
         setContentView(R.layout.activity_cart);
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        userId = AppConstants.getSafeUserId(prefs);
 
         dbHelper = new DatabaseHelper(this);
 

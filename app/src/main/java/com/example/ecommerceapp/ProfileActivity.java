@@ -14,6 +14,7 @@ import androidx.cardview.widget.CardView;
 import com.bumptech.glide.Glide;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.User;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.example.ecommerceapp.utils.LogUtil;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -39,10 +40,8 @@ public class ProfileActivity extends AppCompatActivity {
         try {
             setContentView(R.layout.activity_profile);
 
-            SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-            userId = prefs.getInt("user_id", -1);
-
-            // Check if user is logged in
+        SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
+        userId = AppConstants.getSafeUserId(prefs);            // Check if user is logged in
             if (userId == -1) {
                 Toast.makeText(this, "Vui lòng đăng nhập", Toast.LENGTH_SHORT).show();
                 Intent intent = new Intent(this, LoginActivity.class);

@@ -18,6 +18,7 @@ import com.example.ecommerceapp.adapters.OrderDetailAdapter;
 import com.example.ecommerceapp.database.DatabaseHelper;
 import com.example.ecommerceapp.models.Order;
 import com.example.ecommerceapp.models.OrderItem;
+import com.example.ecommerceapp.utils.AppConstants;
 import com.google.android.material.button.MaterialButton;
 import java.text.NumberFormat;
 import java.util.List;
@@ -42,7 +43,7 @@ public class OrderDetailActivity extends AppCompatActivity {
         setContentView(R.layout.activity_order_detail);
 
         SharedPreferences prefs = getSharedPreferences("UserPrefs", MODE_PRIVATE);
-        userId = prefs.getInt("user_id", -1);
+        userId = AppConstants.getSafeUserId(prefs);
 
         dbHelper = new DatabaseHelper(this);
         orderId = getIntent().getIntExtra("order_id", -1);

@@ -32,6 +32,41 @@ public class AppConstants {
     public static final String TAG_DB_LOGIN = "DB_LOGIN";
     public static final String TAG_DB_UPDATE = "DB_UPDATE";
     
+    // SharedPreferences Keys
+    public static final String PREF_USER_ID = "user_id";
+    public static final String PREF_USERNAME = "username";
+    public static final String PREF_USER_ROLE = "user_role";
+    public static final String PREF_REMEMBER_ME = "remember_me";
+    
+    /**
+     * Safely get user ID from SharedPreferences, handling type mismatch errors
+     * @param prefs SharedPreferences instance
+     * @return user ID or -1 if not found or error
+     */
+    public static int getSafeUserId(android.content.SharedPreferences prefs) {
+        try {
+            return prefs.getInt(PREF_USER_ID, -1);
+        } catch (ClassCastException e) {
+            // Handle type mismatch - clear corrupted data
+            LogUtil.e("AppConstants", "SharedPreferences type mismatch for user_id, clearing...", e);
+            clearUserSession(prefs);
+            return -1;
+        }
+    }
+    
+    /**
+     * Clear user session from SharedPreferences
+     * @param prefs SharedPreferences instance
+     */
+    public static void clearUserSession(android.content.SharedPreferences prefs) {
+        prefs.edit()
+            .remove(PREF_USER_ID)
+            .remove(PREF_USERNAME)
+            .remove(PREF_USER_ROLE)
+            .remove(PREF_REMEMBER_ME)
+            .apply();
+    }
+    
     private AppConstants() {
         // Prevent instantiation
     }
